@@ -5,14 +5,15 @@ PROPIETARIO_ID = 1676933074 # Tu ID
 
 ADMINS_IDS = [
     "5073264705",   # Enderson Principal
-    "1920750484",   #Cr7
     "8166481937",   #cilita
     "6299629267",   #Osvaldo osito
     "7616851192",   #Chino
     "8757407672",   #Cris
     "7249758098",   #Conejo
+    "1920750484",   #Cr7
     "1746316458",   #Cucu
     "8971327009",   #Maxi
+    "8573557834",   #Lionel
     "6107750160",   #Kuro
     "5103278703",   #Kilómetro
     "1281646886",    #Gordon

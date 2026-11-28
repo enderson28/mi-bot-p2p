@@ -314,7 +314,7 @@ def comando_start_privado(message):
         markup = types.InlineKeyboardMarkup()
         btn_grupo = types.InlineKeyboardButton(
             "Unirme a Comunidad - AntonyS4",
-            url="https://t.me/ComunidadAntonyS4",
+            url="https://t.me/COMUNIDADAS04",
         )
         markup.add(btn_grupo)
 

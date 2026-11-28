@@ -2877,7 +2877,7 @@ def procesar_soporte(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDV , ↪️ volver al bot , ✏️ escribir /start e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot , ✏️ escribir /start e ingresar al grupo.")
             return
 
         enviar_o_reemplazar_privado(

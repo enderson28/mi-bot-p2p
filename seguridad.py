@@ -90,7 +90,8 @@ ADMINS_VIP = [
     "8971327009",   #Maxi
     "6107750160",   #Kuro
     "5103278703",   #Kilómetro 
-    "1281646886"    #Gordon
+    "1281646886",   #Gordon
+    "5439625267"    #Licores 24/7
 ]
 
 ADMIN_ESPECIAL_1_PORCIENTO = "8418480698"

@@ -26,12 +26,8 @@ def comando_comandos(bot, message):
         pass
 
     texto = (
-        f"<blockquote>{e('GUIAS', '❇️')} <b>GUÍA OFICIAL DE COMANDOS</b></blockquote>\n\n"
-        f"<blockquote>{e('PROGRAMADOR', '❇️')} <b>PROPIETARIO (Uso exclusivo en Grupo):</b></blockquote>\n"
-        f"───────────────\n"
-        f"▫️ <code>/aviso</code> {e('FLECHA_DERECHA', '❇️')} {e('PASOS', '❇️')} Pasos y resolución de Captcha {e('CAPTCHA', '❇️')} para aprobación automática.\n"
-        f"───────────────\n"
-        f"▫️ <code>/ia</code> {e('FLECHA_DERECHA', '❇️')}  {e('GUIAS', '❇️')} Info del botón 🤖 IA Consulta, límites y rotación diaria.\n"
+        f"<blockquote>{e('GUIAS', '❇️')} <b>GUÍA OFICIAL DE COMANDOS IDV</b></blockquote>\n\n"
+        f"<blockquote>{e('PROGRAMADOR', '❇️')} <b>Administradores (Uso exclusivo en Grupo):</b></blockquote>\n"
         f"───────────────\n"
         f"▫️ <code>/i</code> {e('FLECHA_DERECHA', '❇️')} {e('BCV', '❇️')} Monitor de Intervención (Día actual y día siguiente).\n"
         f"───────────────\n"
@@ -41,26 +37,17 @@ def comando_comandos(bot, message):
         f"───────────────\n"
         f"▫️ <code>/zinli</code> {e('FLECHA_DERECHA', '❇️')} {e('zinli', '❇️')} Monitor Zinli completo.\n"
         f"───────────────\n"
-        f"▫️ <code>/bot</code> {e('FLECHA_DERECHA', '❇️')} {e('ROBOTICO', '❇️')} Funciones del bot en su chat privado.\n"
-        f"───────────────\n"
         f"▫️ <code>/brecha</code> {e('FLECHA_DERECHA', '❇️')} {e('USDT', '❇️')}/{e('ROJO', '❇️')} Brecha entre VENTA y BCV 0.5%\n"
         f"───────────────\n"
-        f"▫️ <code>/tasa</code> {e('FLECHA_DERECHA', '❇️')} {e('BINANCE_P2P', '❇️')} Monitor P2P Global.\n\n"
-        
-        f"<blockquote>{e('REVISION', '❇️')} <b>ADMINISTRADORES VIP (Comandos para el Grupo) y USUARIOS VIP EN CHAT PRIVADO BOT:</b></blockquote>\n"
-        f"▫️ <code>/zinli</code>\n"
-        f"▫️ <code>/i</code>\n"
-        f"▫️ <code>/p</code>\n"
-        f"▫️ <code>/p_bdv</code>\n"
-        f"▫️ <code>/brecha</code>\n"
-        f"▫️ <code>/mercado</code>\n\n"
-        f"▫️ <code>/tasa</code>\n\n"
-        
+        f"▫️ <code>/tasa</code> {e('FLECHA_DERECHA', '❇️')} {e('BINANCE_P2P', '❇️')} Monitor P2P Global.\n"
+        f"───────────────\n"
+        f"▫️ <code>/mercado</code> {e('FLECHA_DERECHA', '❇️')}  {e('BINANCE_ESPEJO', '❇️')} Monitor P2P Binance SPOT.\n\n"
+        f"───────────────\n"
         f"<blockquote>{e('BOTS', '❇️')} <b>USUARIOS VIP ACTIVOS DEL GRUPO:</b></blockquote>\n"
         f"───────────────\n"
-        f"Uso directo de sus 10 botones ( 5 Vip y 5 libres )en el chat interno del bot.\n\n"
+        f"Uso directo de sus 10 botones ( 5 Vip y 5 libres ) en el chat interno del bot.\n\n"
         
-        f"{e('ROBOTICO', '❇️')} <b>Comandos VIP en Chat Privado del Bot (Alternativa):</b>\n"
+        f"{e('ROBOTICO', '❇️')} <b>Comandos VIP en Chat Privado del Bot (Mismos comandos):</b>\n"
         f"───────────────\n"
         f"▫️ <code>/i</code> {e('FLECHA_DERECHA', '❇️')} Monitor de Intervención.\n"
         f"───────────────\n"
@@ -68,9 +55,15 @@ def comando_comandos(bot, message):
         f"───────────────\n"
         f"▫️ <code>/p_bdv</code> {e('FLECHA_DERECHA', '❇️')}  {e('BINANCE_ESPEJO', '❇️')} Monitor P2P completo {e('bdv1', '❇️')} por rangos.\n"
         f"───────────────\n"
-        f"▫️ <code>/bp</code> {e('FLECHA_DERECHA', '❇️')} Guía práctica de uso sobre BPay.\n"
-        f"▫️ <code>/gp</code> {e('FLECHA_DERECHA', '❇️')} Guía práctica de uso sobre GPay.\n\n"
+        f"▫️ <code>/zinli</code> {e('FLECHA_DERECHA', '❇️')} {e('zinli', '❇️')} Monitor Zinli completo.\n"
         f"───────────────\n"
+        f"▫️ <code>/brecha</code> {e('FLECHA_DERECHA', '❇️')} {e('USDT', '❇️')}/{e('ROJO', '❇️')} Brecha entre VENTA y BCV 0.5%\n"
+        f"───────────────\n"
+        f"▫️ <code>/tasa</code> {e('FLECHA_DERECHA', '❇️')} {e('BINANCE_P2P', '❇️')} Monitor P2P Global.\n\n"
+        f"───────────────\n"
+        f"▫️ <code>/mercado</code> {e('FLECHA_DERECHA', '❇️')}  {e('BINANCE_ESPEJO', '❇️')} Monitor P2P Binance SPOT.\n\n"
+        f"───────────────\n"
+
     )
     
     bot.send_message(message.chat.id, texto, parse_mode="HTML")

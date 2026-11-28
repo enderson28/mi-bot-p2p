@@ -1692,7 +1692,269 @@ def cb_actualizar_mercado(call):
         else:
             print(f"⚠️ Error al editar mensaje de mercado: {e}")
             bot.answer_callback_query(call.id, "⚠️ Error al actualizar")
-            
+
+# =====================================================================
+# MONITOR DE MERCADO DE PREDICCIONES (TOP 5 MÁS COTIZADAS)
+# =====================================================================
+
+REDIS_KEY_PREDICCIONES = "predicciones_top5_v1"
+
+PREDICCIONES_EJEMPLO_TOP5 = [
+    {
+        "evento": "BTC Up or Down 5m",
+        "categoria": "Cripto",
+        "volumen": "$16.08M",
+        "opciones": [("Up", "62%"), ("Down", "37%")],
+        "estado": "En vivo",
+    },
+    {
+        "evento": "Arsenal FC vs Manchester City FC",
+        "categoria": "Fútbol · Premier League",
+        "volumen": "$43.72K",
+        "opciones": [("ARS", "49%"), ("Empate", "25%"), ("MNC", "26%")],
+        "estado": "Programado",
+    },
+    {
+        "evento": "Everton FC vs Liverpool FC",
+        "categoria": "Fútbol · Premier League",
+        "volumen": "$18.95K",
+        "opciones": [("EVE", "20%"), ("Empate", "24%"), ("LIV", "55%")],
+        "estado": "Programado",
+    },
+    {
+        "evento": "Real Madrid vs Deportivo Alavés",
+        "categoria": "Fútbol · La Liga",
+        "volumen": "$12.40K",
+        "opciones": [("RMA", "65%"), ("Empate", "31%"), ("ALA", "4%")],
+        "estado": "Referencia",
+    },
+    {
+        "evento": "ETH Up or Down 15m",
+        "categoria": "Cripto",
+        "volumen": "$9.80K",
+        "opciones": [("Up", "54%"), ("Down", "46%")],
+        "estado": "En vivo",
+    },
+]
+
+
+def _es_staff_predicciones(user, user_id, chat_id):
+    es_admin_g = False
+    try:
+        if user_id is not None:
+            es_admin_g = es_administrador(bot, chat_id, user_id, user)
+    except Exception:
+        es_admin_g = False
+
+    return (
+        (user_id is not None and str(user_id) == str(CREADOR_ID))
+        or (user is not None and es_admin_vip(bot, user))
+        or es_admin_g
+    )
+
+
+def _obtener_top5_predicciones():
+    """
+    Obtiene el Top 5 de mercados de predicción desde Redis si está guardado;
+    si no existe aún en Redis, inicializa y devuelve una base lista para mostrar.
+    """
+    datos = None
+    try:
+        if "r" in globals() and r is not None:
+            raw = r.get(REDIS_KEY_PREDICCIONES)
+            if raw:
+                parsed = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+                if isinstance(parsed, list) and len(parsed) > 0:
+                    datos = parsed[:5]
+    except Exception as e:
+        print(f"Error leyendo predicciones desde Redis: {e}")
+
+    if not datos:
+        datos = PREDICCIONES_EJEMPLO_TOP5[:5]
+        try:
+            if "r" in globals() and r is not None:
+                r.set(REDIS_KEY_PREDICCIONES, json.dumps(datos, ensure_ascii=False))
+        except Exception:
+            pass
+
+    return datos[:5]
+
+
+def guardar_predicciones_top5(lista_mercados):
+    """
+    Permite actualizar el Top 5 en Redis desde cualquier función o webhook externo.
+    Cada ítem admite: evento, categoria, volumen, opciones [(label, pct), ...], estado.
+    """
+    if not isinstance(lista_mercados, list) or not lista_mercados:
+        return False
+    limpio = lista_mercados[:5]
+    try:
+        if "r" in globals() and r is not None:
+            r.set(REDIS_KEY_PREDICCIONES, json.dumps(limpio, ensure_ascii=False))
+            return True
+    except Exception as e:
+        print(f"Error guardando predicciones en Redis: {e}")
+    return False
+
+
+def construir_monitor_predicciones_html():
+    top5 = _obtener_top5_predicciones()
+    hora_ve = (datetime.now(timezone.utc) - timedelta(hours=4)).strftime("%I:%M:%S %p")
+
+    bloques = []
+    for idx, item in enumerate(top5, start=1):
+        evento = str(item.get("evento", "Mercado"))
+        categoria = str(item.get("categoria", "General"))
+        volumen = str(item.get("volumen", "N/D"))
+        estado = str(item.get("estado", ""))
+        opciones = item.get("opciones", [])
+
+        opciones_str = " | ".join(
+            f"<b>{str(op)}</b>: <code>{str(pct)}</code>" for op, pct in opciones
+        ) or "<code>Sin cuotas</code>"
+
+        linea_estado = f" · <i>{estado}</i>" if estado else ""
+        bloque = (
+            f"<b>{idx}. {evento}</b>{linea_estado}\n"
+            f"🏷️ {categoria} · 💰 Vol: <code>{volumen}</code>\n"
+            f"📊 {opciones_str}"
+        )
+        bloques.append(bloque)
+
+    cuerpo = "\n\n".join(bloques)
+    return (
+        "<blockquote>🎯 <b>TOP 5 MERCADOS DE PREDICCIÓN</b></blockquote>\n\n"
+        f"{cuerpo}\n\n"
+        f"🕒 Actualizado: <code>{hora_ve}</code>\n"
+        "<i>⚠️ Las probabilidades y pagos cambian en tiempo real; opera con gestión de riesgo.</i>"
+    )
+
+
+def _teclado_predicciones(chat_id, es_staff=False):
+    markup = InlineKeyboardMarkup()
+    if es_staff and str(chat_id) == str(CANAL_PRUEBA):
+        markup.row(
+            InlineKeyboardButton("🔄 Actualizar", callback_data="refrescar_predicciones"),
+            InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje"),
+        )
+    else:
+        markup.add(
+            InlineKeyboardButton("🔄 Actualizar", callback_data="refrescar_predicciones")
+        )
+    return markup
+
+
+@bot.message_handler(commands=["predicciones", "prediccion"])
+def cmd_predicciones(message):
+    user = message.from_user
+    user_id = user.id if user else None
+    chat_id = message.chat.id
+
+    if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
+        return
+
+    # EN GRUPOS: Solo staff/administradores operan; usuarios normales ignorados sin spam
+    if message.chat.type != "private":
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
+
+        es_staff = _es_staff_predicciones(user, user_id, chat_id)
+        if not es_staff:
+            return
+
+        try:
+            msg_enviado = bot.send_message(
+                chat_id,
+                construir_monitor_predicciones_html(),
+                parse_mode="HTML",
+                reply_markup=_teclado_predicciones(chat_id, es_staff=True),
+            )
+            if "TIEMPO_VIDA_TABLA" in globals():
+                borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
+        except Exception as e:
+            print(f"Error enviando predicciones en grupo: {e}")
+        return
+
+    # EN CHAT PRIVADO: Verificar membresía al grupo y VIP activo
+    if message.text and message.text.strip().startswith("/"):
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
+
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(
+            message,
+            "❌ No tienes acceso. Debes formar parte del grupo oficial para usar el bot.",
+        )
+        return
+
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
+        return
+
+    try:
+        enviar_o_reemplazar_privado(
+            chat_id,
+            user_id,
+            construir_monitor_predicciones_html(),
+            reply_markup=_teclado_predicciones(chat_id, es_staff=False),
+        )
+    except Exception as e:
+        print(f"Error en predicciones privado: {e}")
+        bot.send_message(
+            chat_id,
+            "❌ Error temporal al cargar el monitor de predicciones.",
+        )
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "refrescar_predicciones")
+def cb_refrescar_predicciones(call):
+    if not call.message:
+        return
+
+    user = call.from_user
+    user_id = user.id if user else None
+    chat_id = call.message.chat.id
+
+    if not es_usuario_vip_activo(bot, user, r):
+        bot.answer_callback_query(
+            call.id,
+            "🔒 Requiere acceso VIP activo.",
+            show_alert=True,
+        )
+        return
+
+    es_staff = _es_staff_predicciones(user, user_id, chat_id)
+    es_grupo_priv = call.message.chat.type in ("group", "supergroup")
+    if es_grupo_priv and not es_staff:
+        bot.answer_callback_query(
+            call.id,
+            "🛡️ Uso exclusivo para administradores en el grupo. Úsalo en el chat privado.",
+            show_alert=True,
+        )
+        return
+
+    nuevo_texto = construir_monitor_predicciones_html()
+    try:
+        bot.edit_message_text(
+            chat_id=chat_id,
+            message_id=call.message.message_id,
+            text=nuevo_texto,
+            parse_mode="HTML",
+            reply_markup=_teclado_predicciones(chat_id, es_staff=es_staff),
+        )
+        bot.answer_callback_query(call.id, "✅ Predicciones actualizadas")
+    except Exception as e:
+        if "message is not modified" in str(e).lower():
+            bot.answer_callback_query(call.id, "ℹ️ Ya está al día")
+        else:
+            print(f"Error al editar mensaje de predicciones: {e}")
+            bot.answer_callback_query(call.id, "⚠️ Error al actualizar")
+
+
 @bot.message_handler(commands=["cedula"])
 def cmd_cedula(message):
     chat_id = message.chat.id

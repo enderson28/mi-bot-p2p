@@ -1,11 +1,10 @@
 import telebot
 from emojis import TG_EMOJIS, e
 
-PROPIETARIO_ID = 5073264705  # Tu ID
+PROPIETARIO_ID = 1676933074 # Tu ID
 
 ADMINS_IDS = [
     "5073264705",   # Enderson Principal
-    "1676933074",   # Antony
     "1920750484",   #Cr7
     "8166481937",   #cilita
     "6299629267",   #Osvaldo osito
@@ -102,7 +101,7 @@ def comando_admin(bot, message):
 
     # 3. Construcción del mensaje final
     texto = (
-        f"{e('ESCUDO', '❇️')} <b>EQUIPO DE ADMINISTRACIÓN</b>\n\n"
+        f"{e('ESCUDO', '❇️')} <b>EQUIPO DE ADMINISTRACIÓN IDV</b>\n\n"
         f"{e('PROGRAMADOR', '❇️')} <b>Propietario:</b>\n"
         f"👑 {mencion_propietario}\n\n"
         f"{e('REVISION', '❇️')} <b>Administradores:</b>\n"

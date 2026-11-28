@@ -322,7 +322,7 @@ def comando_start_privado(message):
             "<b>Acceso restringido</b>\n\n"
             "Para usar este bot debes formar parte de la comunidad oficial "
             "<b>Comunidad - AntonyS4</b>.\n"
-            "Únete al grupo y luego vuelve a enviar <code>/start</code>."
+            "Únete al grupo, Espera la aprobación y luego vuelve a enviar <code>/start</code>."
         )
         bot.send_message(
             message.chat.id,
@@ -2487,7 +2487,7 @@ def procesar_precio(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir /start , resolver el captcha ✅🔍 e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir /start e ingresar al grupo.")
             return
 
         try:
@@ -2568,7 +2568,7 @@ def procesar_precio(message):
                     chat_id, 
                     f"❌ <b>Comando exclusivo para Administradores.</b>\n\n"
                     f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, este comando está restringido en el grupo.\n"
-                    f"👉 Consulta todas las tasas libremente en mi chat privado: @{BOT_USERNAME}",
+                    f"👉 Consulta todas las tasas libremente en mi chat privado siendo Usuario vip: @{BOT_USERNAME}",
                     parse_mode="HTML"
                 )
                 grupos_tiempo_aviso[chat_id] = ahora
@@ -2599,7 +2599,7 @@ def procesar_precio_bdv(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir /start , resolver el captcha ✅🔍 e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir /start e ingresar al grupo.")
             return
 
         try:
@@ -2665,7 +2665,7 @@ def procesar_precio_bdv(message):
                 aviso = bot.send_message(
                     chat_id,
                     f"📌 <b>Comando exclusivo para Administradores.</b>\n\n"
-                    f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, consulta todas las tasas BDV libremente en el chat privado: @{BOT_USERNAME}.",
+                    f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, consulta todas las tasas BDV libremente en el chat privado siendo Usuario Vip: @{BOT_USERNAME}.",
                     parse_mode="HTML"
                 )
                 grupos_tiempo_aviso[chat_id] = ahora
@@ -2699,7 +2699,7 @@ def procesar_intervencion(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribír /start , resolver el captcha ✅🔍 e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribír /start e ingresar al grupo.")
             return
 
         # Creamos el botón flotante para actualizar
@@ -2790,7 +2790,7 @@ def procesar_intervencion(message):
                     chat_id,
                     f"❌ <b>Comando exclusivo para Administradores.</b>\n\n"
                     f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, este comando solo puede ser ejecutado por administradores.\n"
-                    f"👉 Consulta todas las tasas libremente en mi chat privado: @{BOT_USERNAME}",
+                    f"👉 Consulta todas las tasas libremente en mi chat privado siendo Usuario Vip: @{BOT_USERNAME}",
                     parse_mode="HTML"
                 )
                 grupos_tiempo_aviso[chat_id] = ahora
@@ -2816,7 +2816,7 @@ def procesar_guias(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir  /start , resolver el captcha ✅🔍 e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir  /start e ingresar al grupo.")
             return   
             
         texto_guia = TEXTO_BPAY if es_bpay else TEXTO_GPAY
@@ -2849,7 +2849,7 @@ def procesar_regla_oro(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir  /start , resolver el captcha ✅🔍 e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir  /start e ingresar al grupo.")
             return
 
         enviar_o_reemplazar_privado(
@@ -2877,7 +2877,7 @@ def procesar_soporte(message):
                 pass
 
         if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDV , ↪️ volver al bot , ✏️ escribir /start , resolver el captcha ✅🔍 e ingresar al grupo.")
+            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDV , ↪️ volver al bot , ✏️ escribir /start e ingresar al grupo.")
             return
 
         enviar_o_reemplazar_privado(

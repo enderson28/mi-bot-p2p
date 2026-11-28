@@ -89,7 +89,8 @@ ADMINS_VIP = [
     "1746316458",   #Cucu
     "8971327009",   #Maxi
     "6107750160",   #Kuro
-    "5103278703"   #Kilómetro 
+    "5103278703",   #Kilómetro 
+    "1281646886"    #Gordon
 ]
 
 ADMIN_ESPECIAL_1_PORCIENTO = "8418480698"

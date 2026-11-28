@@ -10,7 +10,6 @@ import locale
 from datetime import datetime, timezone, timedelta
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from telebot import types
-from captcha import setup_verification_handlers
 from seguridad import validar_copia_pega, es_admin_vip, es_admin_especial, es_administrador, es_chat_permitido
 from seguridad import limpiar_comandos_chat
 from seguridad import OWNER_ID
@@ -303,19 +302,35 @@ def enviar_menu_principal(bot, user, chat_id):
         bot.send_message(chat_id, TEXTO_START, parse_mode="HTML", reply_markup=markup)
 
 
-@bot.chat_join_request_handler(func=lambda req: str(req.chat.id) == str(CANAL_PRUEBA))
-def _on_join_request_grupo_idv(req):
-    if req.from_user and req.chat:
-        registrar_solicitud_pendiente(bot, req.from_user.id, req.chat.id)
+@bot.message_handler(commands=["start"], chat_types=["private"])
+def comando_start_privado(message):
+    user = message.from_user
+    if not user:
+        return
 
+    if usuario_esta_unido(user):
+        enviar_menu_principal(bot, user, message.chat.id)
+    else:
+        markup = types.InlineKeyboardMarkup()
+        btn_grupo = types.InlineKeyboardButton(
+            "Unirme a Comunidad - AntonyS4",
+            url="https://t.me/ComunidadAntonyS4",
+        )
+        markup.add(btn_grupo)
 
-# Inicialización del captcha
-setup_verification_handlers(
-    bot=bot,
-    target_channel_id=CANAL_PRUEBA,
-    funcion_menu=enviar_menu_principal,
-    funcion_esta_unido=usuario_esta_unido
-)
+        texto_no_unido = (
+            "<b>Acceso restringido</b>\n\n"
+            "Para usar este bot debes formar parte de la comunidad oficial "
+            "<b>Comunidad - AntonyS4</b>.\n"
+            "Únete al grupo y luego vuelve a enviar <code>/start</code>."
+        )
+        bot.send_message(
+            message.chat.id,
+            texto_no_unido,
+            parse_mode="HTML",
+            reply_markup=markup,
+        )
+
 
 # ===============================================
 # CONEXION A REDIS + LECTURA DE FUENTE UNICA

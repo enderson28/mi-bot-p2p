@@ -1374,15 +1374,11 @@ def obtener_teclado_brecha():
     return markup
 
 
-@bot.message_handler(commands=['brecha'])
+@bot.message_handler(commands=["brecha"])
 def comando_brecha_canal(message):
+    user = message.from_user
+    user_id = user.id if user else None
     chat_id = message.chat.id
-    user_id = message.from_user.id if message.from_user else None
-
-    # 1. CANDADO VIP GLOBAL (Debe ser VIP en Redis siempre)
-    if not es_usuario_vip_activo(bot, message.from_user, r):
-        responder_sin_acceso_vip(bot, chat_id)
-        return
 
     # Intentar eliminar el mensaje del comando
     try:
@@ -1391,38 +1387,47 @@ def comando_brecha_canal(message):
         pass
 
     es_privado = message.chat.type == "private"
-    es_canal_autorizado = (chat_id == CANAL_PRUEBA)
+    es_canal_autorizado = chat_id == CANAL_PRUEBA
 
-    # 2. VALIDACIÓN DE ENTORNO Y PERMISOS
-    # En chat privado pasa si es VIP. En el canal solo pasa si es Admin o Creador.
+    # En grupo autorizado: solo Creador / Admin VIP / Admin del grupo; usuarios normales ignorados
     if not es_privado and es_canal_autorizado:
         es_admin_g = False
         try:
-            es_admin_g = es_administrador(bot, chat_id, user_id, message.from_user)
+            es_admin_g = es_administrador(bot, chat_id, user_id, user)
         except Exception:
             es_admin_g = False
 
-        if not (str(user_id) == str(CREADOR_ID) or es_admin_g):
-            # Si no es admin en el canal, enviar aviso temporal
-            aviso = bot.send_message(
-                chat_id,
-                f"❌ <b>Comando exclusivo para Administradores en el canal.</b>\n"
-                f"Consulta la brecha libremente en mi chat privado: @{BOT_USERNAME}",
-                parse_mode="HTML"
-            )
-            borrar_mensaje_luego(chat_id, aviso.message_id, 10)
+        es_staff_g = (
+            str(user_id) == str(CREADOR_ID)
+            or (user is not None and es_admin_vip(bot, user))
+            or es_admin_g
+        )
+        if not es_staff_g:
             return
-    elif not es_privado and not es_canal_autorizado:
-        # Si no es chat privado ni el canal autorizado, ignora
+
+        msg_texto = construir_monitor_brecha_html()
+        bot.send_message(
+            chat_id,
+            msg_texto,
+            parse_mode="HTML",
+            reply_markup=obtener_teclado_brecha(),
+        )
         return
 
-    # 3. ENVIAR MONITOR DE BRECHA
+    if not es_privado and not es_canal_autorizado:
+        return
+
+    # En chat privado: validar VIP activo
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
+        return
+
     msg_texto = construir_monitor_brecha_html()
     bot.send_message(
         chat_id,
         msg_texto,
         parse_mode="HTML",
-        reply_markup=obtener_teclado_brecha()
+        reply_markup=obtener_teclado_brecha(),
     )
 
 
@@ -1591,60 +1596,55 @@ def _teclado_mercado(chat_id, es_staff=False):
 
 @bot.message_handler(commands=["mercado"])
 def cmd_mercado(message):
-    user_id = message.from_user.id if message.from_user else None
+    user = message.from_user
+    user_id = user.id if user else None
     chat_id = message.chat.id
 
     # 1. Solo chats / usuarios permitidos
     if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
         return
 
-    # 2. Candado VIP activo
-    if not es_usuario_vip_activo(bot, message.from_user, r):
-        responder_sin_acceso_vip(bot, chat_id)
-        return
-
-    # 3. En grupos, borrar el comando para mantener limpio el chat
-    if message.chat.type in ("group", "supergroup", "private"):
+    # 2. En grupos: solo staff/admin operan; usuarios normales son ignorados
+    if message.chat.type != "private":
         try:
             bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
 
-    es_staff = _es_admin_o_creador_mercado(bot, chat_id, user_id, message)
+        es_staff = es_admin_o_creador_mercado(bot, chat_id, user_id, message)
+        if not es_staff:
+            return
 
-    # Si es usuario normal en grupo, respetar rate limit de aviso
-    if message.chat.type in ("group", "supergroup") and not es_staff:
-        ahora = time.time()
-        ultima_vez = grupos_tiempo_aviso.get(chat_id, 0)
-        if ahora - ultima_vez > RATE_LIMIT_AVISO:
-            try:
-                nombre = (
-                    f"@{message.from_user.username}"
-                    if message.from_user and message.from_user.username
-                    else (message.from_user.first_name if message.from_user else "usuario")
-                )
-                aviso = bot.send_message(
-                    chat_id,
-                    f"<b>🔒 Comando exclusivo para Administradores VIP.</b>\n\n"
-                    f"Hola {nombre}, para consultar el mercado libremente usa el chat privado.",
-                    parse_mode="HTML"
-                )
-                grupos_tiempo_aviso[chat_id] = ahora
-                borrar_mensaje_luego(chat_id, aviso.message_id, 10)
-            except Exception:
-                pass
+        texto = construir_monitor_btc()
+        msg_enviado = bot.send_message(
+            chat_id,
+            texto,
+            parse_mode="HTML",
+            reply_markup=_teclado_mercado(chat_id, es_staff=es_staff),
+        )
+        if "TIEMPO_VIDA_TABLA" in globals():
+            borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
+        return
+
+    # 3. En chat privado: borrar comando si aplica y validar VIP activo
+    if message.text and message.text.strip().startswith("/"):
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
+
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
         return
 
     texto = construir_monitor_btc()
-    msg_enviado = bot.send_message(
+    bot.send_message(
         chat_id,
         texto,
         parse_mode="HTML",
-        reply_markup=_teclado_mercado(chat_id, es_staff=es_staff)
+        reply_markup=_teclado_mercado(chat_id, es_staff=False),
     )
 
-    if message.chat.type in ("group", "supergroup") and "TIEMPO_VIDA_TABLA" in globals():
-        borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "actualizar_mercado")
@@ -1897,165 +1897,162 @@ def borrar_teclado(message):
     
 
 # Manejador para ejecutar /tasas en grupos permitidos y privados
-@bot.message_handler(commands=['tasas', 'tasa'])
+@bot.message_handler(commands=["tasas", "tasa"])
 def handle_tasas_comando(message):
-    user_id = message.from_user.id if message.from_user else None
+    user = message.from_user
+    user_id = user.id if user else None
     chat_id = message.chat.id
 
     # 1. FILTRO DE SEGURIDAD GENERAL
     if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
         return
 
-    # 2. CANDADO VIP GLOBAL (Debe ser VIP en Redis siempre, tanto en privado como en grupo)
-    if not es_usuario_vip_activo(bot, message.from_user, r):
-        responder_sin_acceso_vip(bot, chat_id)
-        return
-
-    # --- CASO A: CHAT PRIVADO ---
-    if message.chat.type == "private":
-        if message.text and message.text.strip().startswith('/'):
-            try:
-                bot.delete_message(chat_id, message.message_id)
-            except Exception:
-                pass
-
-        if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes unirte al canal oficial para usar el bot.")
-            return
-
-        try:
-            texto_resultado = construir_monitor_canal_html()
-            markup_tasas = InlineKeyboardMarkup()
-            markup_tasas.add(InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas"))
-            enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
-            return
-        except Exception as e:
-            print(f"Error en tasas privado: {e}")
-            bot.send_message(chat_id, "❌ Error temporal al obtener tasas. Inténtalo de nuevo.")
-            return
-
-    # --- CASO B: EN GRUPOS ---
-    es_admin_g = False
-    try:
-        es_admin_g = es_administrador(bot, chat_id, user_id, message.from_user)
-    except Exception:
+    # --- CASO A: EN GRUPOS (Solo Creador, Admin VIP o Administrador; usuarios normales ignorados) ---
+    if message.chat.type != "private":
         es_admin_g = False
+        try:
+            es_admin_g = es_administrador(bot, chat_id, user_id, user)
+        except Exception:
+            es_admin_g = False
 
-    # Permiso en Grupo: Solo Creador o Administradores con VIP
-    es_autorizado_grupo = (str(user_id) == str(CREADOR_ID)) or es_admin_g
+        es_autorizado_grupo = (
+            str(user_id) == str(CREADOR_ID)
+            or (user is not None and es_admin_vip(bot, user))
+            or es_admin_g
+        )
 
-    if es_autorizado_grupo:
         try:
             bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
+
+        if not es_autorizado_grupo:
+            return
 
         try:
             markup_tasas = InlineKeyboardMarkup()
             markup_tasas.row(
                 InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas"),
-                InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+                InlineKeyboardButton("🗑 Borrar", callback_data="borrar_mensaje"),
             )
-            msg_enviado = bot.send_message(chat_id, construir_monitor_canal_html(), parse_mode="HTML", reply_markup=markup_tasas)
+            msg_enviado = bot.send_message(
+                chat_id,
+                construir_monitor_canal_html(),
+                parse_mode="HTML",
+                reply_markup=markup_tasas,
+            )
             borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
         except Exception as e:
             print(f"Error enviando tasas en grupo: {e}")
-    else:
-        # Si un usuario normal escribe el comando en el grupo:
+        return
+
+    # --- CASO B: CHAT PRIVADO ---
+    if message.text and message.text.strip().startswith("/"):
         try:
             bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
-        
-        # Enviar aviso temporal
-        aviso = bot.send_message(
-            chat_id,
-            f"❌ <b>Comando exclusivo para Administradores en el grupo.</b>\n"
-            f"Hola @{message.from_user.username or message.from_user.first_name}, consulta las tasas libremente en mi chat privado: @{BOT_USERNAME}",
-            parse_mode="HTML"
+
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(message, "❌ No tienes acceso. Debes unirte al canal oficial para usar el bot.")
+        return
+
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
+        return
+
+    try:
+        texto_resultado = construir_monitor_canal_html()
+        markup_tasas = InlineKeyboardMarkup()
+        markup_tasas.add(
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas")
         )
-        borrar_mensaje_luego(chat_id, aviso.message_id, 10)
-        
+        enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
+        return
+    except Exception as e:
+        print(f"Error en tasas privado: {e}")
+        bot.send_message(chat_id, "❌ Error temporal al obtener tasas. Inténtalo de nuevo.")
+        return
+
 
 # Manejador para ejecutar /zinli en grupos permitidos y privados
-@bot.message_handler(commands=['zinli'])
-def handle_tasas_comando(message):
-    user_id = message.from_user.id if message.from_user else None
+@bot.message_handler(commands=["zinli"])
+def handle_zinli_comando(message):
+    user = message.from_user
+    user_id = user.id if user else None
     chat_id = message.chat.id
 
     # 1. FILTRO DE SEGURIDAD GENERAL
     if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
         return
 
-    # 2. CANDADO VIP GLOBAL (Debe ser VIP en Redis siempre, tanto en privado como en grupo)
-    if not es_usuario_vip_activo(bot, message.from_user, r):
-        responder_sin_acceso_vip(bot, chat_id)
-        return
-
-    # --- CASO A: CHAT PRIVADO ---
-    if message.chat.type == "private":
-        if message.text and message.text.strip().startswith('/'):
-            try:
-                bot.delete_message(chat_id, message.message_id)
-            except Exception:
-                pass
-
-        if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes unirte al canal oficial para usar el bot.")
-            return
-
-        try:
-            texto_resultado = construir_monitor_zinli_html()
-            markup_tasas = InlineKeyboardMarkup()
-            markup_tasas.add(InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli"))
-            enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
-            return
-        except Exception as e:
-            print(f"Error en tasas privado: {e}")
-            bot.send_message(chat_id, "❌ Error temporal al obtener tasas. Inténtalo de nuevo.")
-            return
-
-    # --- CASO B: EN GRUPOS ---
-    es_admin_g = False
-    try:
-        es_admin_g = es_administrador(bot, chat_id, user_id, message.from_user)
-    except Exception:
+    # --- CASO A: EN GRUPOS (Solo Creador, Admin VIP o Administrador; usuarios normales ignorados) ---
+    if message.chat.type != "private":
         es_admin_g = False
+        try:
+            es_admin_g = es_administrador(bot, chat_id, user_id, user)
+        except Exception:
+            es_admin_g = False
 
-    # Permiso en Grupo: Solo Creador o Administradores con VIP
-    es_autorizado_grupo = (str(user_id) == str(CREADOR_ID)) or es_admin_g
+        es_autorizado_grupo = (
+            str(user_id) == str(CREADOR_ID)
+            or (user is not None and es_admin_vip(bot, user))
+            or es_admin_g
+        )
 
-    if es_autorizado_grupo:
         try:
             bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
+
+        if not es_autorizado_grupo:
+            return
 
         try:
             markup_tasas = InlineKeyboardMarkup()
             markup_tasas.row(
                 InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli"),
-                InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+                InlineKeyboardButton("🗑 Borrar", callback_data="borrar_mensaje"),
             )
-            msg_enviado = bot.send_message(chat_id, construir_monitor_zinli_html(), parse_mode="HTML", reply_markup=markup_tasas)
+            msg_enviado = bot.send_message(
+                chat_id,
+                construir_monitor_zinli_html(),
+                parse_mode="HTML",
+                reply_markup=markup_tasas,
+            )
             borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
         except Exception as e:
-            print(f"Error enviando tasas en grupo: {e}")
-    else:
-        # Si un usuario normal escribe el comando en el grupo:
+            print(f"Error enviando zinli en grupo: {e}")
+        return
+
+    # --- CASO B: CHAT PRIVADO ---
+    if message.text and message.text.strip().startswith("/"):
         try:
             bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
-        
-        # Enviar aviso temporal
-        aviso = bot.send_message(
-            chat_id,
-            f"❌ <b>Comando exclusivo para Administradores en el grupo.</b>\n"
-            f"Hola @{message.from_user.username or message.from_user.first_name}, consulta las tasas libremente en mi chat privado: @{BOT_USERNAME}",
-            parse_mode="HTML"
+
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(message, "❌ No tienes acceso. Debes unirte al canal oficial para usar el bot.")
+        return
+
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
+        return
+
+    try:
+        texto_resultado = construir_monitor_zinli_html()
+        markup_tasas = InlineKeyboardMarkup()
+        markup_tasas.add(
+            InlineKeyboardButton("Actualizar Tasas", callback_data="refrescar_canal_zinli")
         )
-        borrar_mensaje_luego(chat_id, aviso.message_id, 10)
+        enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
+        return
+    except Exception as e:
+        print(f"Error en zinli privado: {e}")
+        bot.send_message(chat_id, "❌ Error temporal al obtener tasas. Inténtalo de nuevo.")
+        return
+
 
 
 
@@ -2463,340 +2460,325 @@ def enviar_o_reemplazar_privado(chat_id, user_id, texto, reply_markup=None):
 # ==========================================
 #  LÓGICA CON AUTODESTRUCCIÓN Y LIMPIEZA
 # ==========================================
-
 def procesar_precio(message):
-    user_id = message.from_user.id if message.from_user else None
-    chat_id = message.chat.id
-
-    # Permite el paso ÚNICAMENTE si el chat está permitido por las reglas de seguridad 
-    if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
-        return
-
-    # --- CANDADO VIP GLOBAL ---
-    if not es_usuario_vip_activo(bot, message.from_user, r):
-        responder_sin_acceso_vip(bot, chat_id)
-        return
-    # -------------------------- 
-
-    # --- 1. CHAT PRIVADO ---
-    if message.chat.type == "private":
-        if message.text and message.text.strip().startswith('/'):
-            try:
-                bot.delete_message(chat_id, message.message_id)
-            except Exception:
-                pass
-
-        if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir /start e ingresar al grupo.")
-            return
-
-        try:
-            monitor_base = construir_monitor_texto_html()
-            
-            if es_admin_vip(bot, message.from_user):
-                texto_completo = monitor_base
-            else:
-                aviso_regla = "\n\n💡 <b>¿Quieres saber cómo calcular tus ganancias paso a paso?</b>\n Presiona el botón <b>📜 Regla de Oro 📜</b> en el menú de abajo. 👇👇"
-                texto_completo = monitor_base + aviso_regla
-
-            markup_tasas = InlineKeyboardMarkup()
-            markup_tasas.add(InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas"))
-
-            enviar_o_reemplazar_privado(chat_id, user_id, texto_completo, reply_markup=markup_tasas)
-            return
-
-        except Exception as e:
-            print(f"Error en precio privado: {e}")
-            bot.send_message(chat_id, "❌ Error temporal al obtener tasas. Inténtalo de nuevo en unos segundos.")
-            return
-            
-    # --- 2. EN GRUPOS ---
-    # Si el mensaje proviene de un reenvío automático del canal al grupo:
-    if getattr(message, 'is_automatic_forward', False):
-        try:
-            # Quitamos los botones inline en la copia del grupo
-            bot.edit_message_reply_markup(chat_id=chat_id, message_id=message.message_id, reply_markup=None)
-        except Exception:
-            pass
-        return  # Frenamos la ejecución para que no responda con errores de Admin
-
-
-    # --- 2. EN GRUPOS ---
-    # Borramos el comando ejecutado inmediatamente para mantener el chat limpio
-    try:
-        bot.delete_message(chat_id, message.message_id)
-    except Exception:
-        pass
-
-    # SOLO si es CREADOR, ADMIN VIP o ADMIN DEL CANAL responde:
-    if str(user_id) == str(CREADOR_ID) or es_admin_vip(bot, message.from_user) or es_administrador(bot, chat_id, user_id, message.from_user):
-        try:
-            markup_precio = None
-
-            # Si estamos en el grupo cerrado de admins, agregamos los botones de refrescar/borrar
-            if str(chat_id) == str(CANAL_PRUEBA):
-                markup_precio = InlineKeyboardMarkup()
-                markup_precio.row(
-                    InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas"),
-                    InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
-                )
-
-            # Enviamos la tabla
-            msg_enviado = bot.send_message(
-                chat_id,
-                construir_monitor_texto_html(),
-                parse_mode="HTML",
-                reply_markup=markup_precio
-            )
-
-            # Autodestrucción del mensaje enviado tras X minutos
-            borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
-
-        except Exception as e:
-            print(f"Error enviando precio en grupo: {e}")
-
-
-    else:
-
-        # SI ES USUARIO COMÚN:
-        ahora = time.time()
-        ultima_vez_aviso = grupos_tiempo_aviso.get(chat_id, 0)
-        
-        if ahora - ultima_vez_aviso > RATE_LIMIT_AVISO:
-            try:
-                aviso = bot.send_message(
-                    chat_id, 
-                    f"❌ <b>Comando exclusivo para Administradores.</b>\n\n"
-                    f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, este comando está restringido en el grupo.\n"
-                    f"👉 Consulta todas las tasas libremente en mi chat privado siendo Usuario vip: @{BOT_USERNAME}",
-                    parse_mode="HTML"
-                )
-                grupos_tiempo_aviso[chat_id] = ahora
-                # Autodestruimos el aviso tras 10 segundos
-                borrar_mensaje_luego(chat_id, aviso.message_id, 10)
-            except Exception:
-                pass
-
-def procesar_precio_bdv(message):
-    user_id = message.from_user.id if message.from_user else None
+    user = message.from_user
+    user_id = user.id if user else None
     chat_id = message.chat.id
 
     # 1. Permite el paso ÚNICAMENTE si el chat está permitido por las reglas de seguridad
     if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
         return
 
-    # 2. CANDADO VIP GLOBAL
-    if not es_usuario_vip_activo(bot, message.from_user, r):
+    # 2. EN GRUPOS: Solo Creador, Admin VIP o Administrador operan; usuarios normales son ignorados
+    if message.chat.type != "private":
+        if getattr(message, "is_automatic_forward", False):
+            try:
+                bot.edit_message_reply_markup(
+                    chat_id=chat_id,
+                    message_id=message.message_id,
+                    reply_markup=None,
+                )
+            except Exception:
+                pass
+            return
+
+        # Borramos el comando ejecutado inmediatamente para mantener el chat limpio
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
+
+        es_staff = (
+            str(user_id) == str(CREADOR_ID)
+            or (user is not None and es_admin_vip(bot, user))
+            or (user_id is not None and es_administrador(bot, chat_id, user_id, user))
+        )
+        if not es_staff:
+            return
+
+        try:
+            markup_precio = None
+            if str(chat_id) == str(CANAL_PRUEBA):
+                markup_precio = InlineKeyboardMarkup()
+                markup_precio.row(
+                    InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas"),
+                    InlineKeyboardButton("🗑 Borrar", callback_data="borrar_mensaje"),
+                )
+
+            msg_enviado = bot.send_message(
+                chat_id,
+                construir_monitor_texto_html(),
+                parse_mode="HTML",
+                reply_markup=markup_precio,
+            )
+            borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
+        except Exception as e:
+            print(f"Error enviando precio en grupo: {e}")
+        return
+
+    # 3. EN CHAT PRIVADO: Se exige pertenecer al grupo y tener VIP activo
+    if message.text and message.text.strip().startswith("/"):
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
+
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(
+            message,
+            "❌ No tienes acceso. Debes solicitar unirte al grupo de charla.",
+        )
+        return
+
+    if not es_usuario_vip_activo(bot, user, r):
         responder_sin_acceso_vip(bot, chat_id)
         return
 
-    # 3. EN CHAT PRIVADO
-    if message.chat.type == "private":
-        if message.text and message.text.strip().startswith('/'):
+    try:
+        monitor_base = construir_monitor_texto_html()
+
+        if es_admin_vip(bot, user):
+            texto_completo = monitor_base
+        else:
+            aviso_regla = (
+                "\n\n<b>¿Quieres saber cómo calcular tus ganancias paso a paso?</b> "
+                "Presiona el botón 👇"
+            )
+            texto_completo = monitor_base + aviso_regla
+
+        markup_tasas = InlineKeyboardMarkup()
+        markup_tasas.add(
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas")
+        )
+
+        enviar_o_reemplazar_privado(
+            chat_id,
+            user_id,
+            texto_completo,
+            reply_markup=markup_tasas,
+        )
+        return
+    except Exception as e:
+        print(f"Error en precio privado: {e}")
+        bot.send_message(
+            chat_id,
+            "❌ Error temporal al obtener tasas. Inténtalo de nuevo en unos segundos.",
+        )
+        return
+
+
+                
+def procesar_precio_bdv(message):
+    user = message.from_user
+    user_id = user.id if user else None
+    chat_id = message.chat.id
+
+    # 1. Permite el paso ÚNICAMENTE si el chat está permitido por las reglas de seguridad
+    if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
+        return
+
+    # 2. EN GRUPOS: Solo Creador, Admin VIP o Administrador del grupo pueden ejecutarlo.
+    #    Cualquier usuario sin privilegios de administrador (VIP o no VIP) es ignorado aquí,
+    #    evitando spam de pagos en el grupo y enviando el uso VIP al chat privado.
+    if message.chat.type != "private":
+        es_staff = (
+            str(user_id) == str(CREADOR_ID)
+            or (user is not None and es_admin_vip(bot, user))
+            or (user_id is not None and es_administrador(bot, chat_id, user_id, user))
+        )
+        if not es_staff:
             try:
                 bot.delete_message(chat_id, message.message_id)
             except Exception:
                 pass
-
-        if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribir /start e ingresar al grupo.")
             return
 
+        # Si proviene de un reenvío automático
+        if getattr(message, "is_automatic_forward", False):
+            try:
+                bot.edit_message_reply_markup(
+                    chat_id=chat_id,
+                    message_id=message.message_id,
+                    reply_markup=None,
+                )
+            except Exception:
+                pass
+            return
+
+        # Borramos el comando ejecutado inmediatamente en el grupo
         try:
-            monitor_base = construir_monitor_bdv_texto_html()
-
-            if es_admin_vip(bot, message.from_user):
-                texto_completo = monitor_base
-            else:
-                aviso_regla = f"\n\n💡 <b>¿Quieres saber cómo calcular tus ganancias paso a paso?</b> Presiona el botón <b>📜 Regla de Oro 📜</b> en el menú de abajo. 👇👇"
-                texto_completo = monitor_base + aviso_regla
-
-            markup_tasas = InlineKeyboardMarkup()
-            markup_tasas.add(InlineKeyboardButton("🔄 Actualizar Tasas BDV", callback_data="refrescar_tasas_bdv"))
-
-            enviar_o_reemplazar_privado(chat_id, user_id, texto_completo, reply_markup=markup_tasas)
-            return
-        except Exception as e:
-            print(f"Error en precio BDV privado: {e}")
-            bot.send_message(chat_id, "❌ Error temporal al obtener tasas BDV. Inténtalo de nuevo en unos segundos.")
-            return
-
-    # 4. EN GRUPOS - Si proviene de un reenvío automático
-    if getattr(message, "is_automatic_forward", False):
-        try:
-            bot.edit_message_reply_markup(chat_id=chat_id, message_id=message.message_id, reply_markup=None)
+            bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
-        return
 
-    # 5. EN GRUPOS - Borramos el comando ejecutado inmediatamente
-    try:
-        bot.delete_message(chat_id, message.message_id)
-    except Exception:
-        pass
-
-    # SOLO SI ES CREADOR, ADMIN VIP O ADMIN DEL CANAL
-    if str(user_id) == str(CREADOR_ID) or es_admin_vip(bot, message.from_user) or es_administrador(bot, chat_id, user_id, message):
         markup_precio = None
         if str(chat_id) == str(CANAL_PRUEBA):
             markup_precio = InlineKeyboardMarkup()
             markup_precio.row(
                 InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas_bdv"),
-                InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+                InlineKeyboardButton("🗑 Borrar", callback_data="borrar_mensaje"),
             )
 
         msg_enviado = bot.send_message(
             chat_id,
             construir_monitor_bdv_texto_html(),
             parse_mode="HTML",
-            reply_markup=markup_precio
+            reply_markup=markup_precio,
         )
-
         borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
         return
 
-    # SI ES USUARIO COMÚN EN GRUPO (Aviso con Rate Limit)
-    else:
-        ahora = time.time()
-        ultima_vez_aviso = grupos_tiempo_aviso.get(chat_id, 0)
+    # 3. EN CHAT PRIVADO: Se exige pertenecer al grupo y tener VIP activo
+    if message.text and message.text.strip().startswith("/"):
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
 
-        if ahora - ultima_vez_aviso > RATE_LIMIT_AVISO:
-            try:
-                aviso = bot.send_message(
-                    chat_id,
-                    f"📌 <b>Comando exclusivo para Administradores.</b>\n\n"
-                    f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, consulta todas las tasas BDV libremente en el chat privado siendo Usuario Vip: @{BOT_USERNAME}.",
-                    parse_mode="HTML"
-                )
-                grupos_tiempo_aviso[chat_id] = ahora
-                borrar_mensaje_luego(chat_id, aviso.message_id, 10)
-            except Exception:
-                pass
-                
-
-def procesar_intervencion(message):
-    user_id = message.from_user.id if message.from_user else None
-    chat_id = message.chat.id
-
-    # --- FILTRO DE SEGURIDAD GENERAL ---
-    # Permite el paso ÚNICAMENTE si el chat está permitido en las reglas de seguridad 
-    if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
-        return
-
-     # --- CANDADO VIP GLOBAL ---
-    if not es_usuario_vip_activo(bot, message.from_user, r):
-        responder_sin_acceso_vip(bot, chat_id)
-        return
-    # --------------------------
-
-    # --- 1. CHAT PRIVADO ---
-    if message.chat.type == "private":
-        # ORDEN DE MANDO: Borra el comando enviado por el usuario si empieza con '/'
-        if message.text and message.text.strip().startswith('/'):
-            try:
-                bot.delete_message(chat_id, message.message_id)
-            except Exception:
-                pass
-
-        if not usuario_esta_unido(user_id):
-            bot.reply_to(message, "❌ No tienes acceso. Debes solicitar unirte al grupo de charla 👉🏼 @COMUNIDADAS04 , ↪️ volver al bot, ✏️ escribír /start e ingresar al grupo.")
-            return
-
-        # Creamos el botón flotante para actualizar
-        markup_intervencion = InlineKeyboardMarkup()
-        markup_intervencion.add(InlineKeyboardButton("🔄 Actualizar Cálculo", callback_data="refrescar_intervencion"))
-
-        # EVALUACIÓN DE EXCEPCIÓN 1%:
-        # Evaluamos si es el admin especial pasando el usuario correctamente como primer parámetro
-        if es_admin_especial(message.from_user):
-            # Para el admin especial calcula al 1.0%
-            texto_intervencion = construir_intervencion_texto_html(user=message.from_user, porcentaje=1.0)
-        else:
-            # Para los usuarios normales calcula al 0.5%
-            texto_intervencion = construir_intervencion_texto_html(user=message.from_user, porcentaje=0.5)
-
-        enviar_o_reemplazar_privado(
-            chat_id,
-            user_id,
-            texto_intervencion,
-            reply_markup=markup_intervencion
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(
+            message,
+            "❌ No tienes acceso. Debes solicitar unirte al grupo de charla.",
         )
         return
 
-    # --- 2. EN GRUPOS ---
-    # Si el mensaje proviene de un reenvío automático del canal al grupo:
-    if getattr(message, 'is_automatic_forward', False):
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
+        return
+
+    try:
+        monitor_base = construir_monitor_bdv_texto_html()
+
+        if es_admin_vip(bot, user):
+            texto_completo = monitor_base
+        else:
+            aviso_regla = (
+                "\n\n<b>¿Quieres saber cómo calcular tus ganancias paso a paso?</b> "
+                "Presiona el botón Regla de oro 👇"
+            )
+            texto_completo = monitor_base + aviso_regla
+
+        markup_tasas = InlineKeyboardMarkup()
+        markup_tasas.add(
+            InlineKeyboardButton("🔄 Actualizar Tasas BDV", callback_data="refrescar_tasas_bdv")
+        )
+
+        enviar_o_reemplazar_privado(chat_id, user_id, texto_completo, reply_markup=markup_tasas)
+        return
+    except Exception as e:
+        print(f"Error en precio BDV privado: {e}")
+        bot.send_message(
+            chat_id,
+            "❌ Error temporal al obtener tasas BDV. Inténtalo de nuevo en unos segundos.",
+        )
+        return
+
+def procesar_intervencion(message):
+    user = message.from_user
+    user_id = user.id if user else None
+    chat_id = message.chat.id
+
+    # --- FILTRO DE SEGURIDAD GENERAL ---
+    if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
+        return
+
+    # --- 1. EN GRUPOS: Solo staff/admins operan; usuarios normales son ignorados ---
+    if message.chat.type != "private":
+        if getattr(message, "is_automatic_forward", False):
+            try:
+                bot.edit_message_reply_markup(
+                    chat_id=chat_id,
+                    message_id=message.message_id,
+                    reply_markup=None,
+                )
+            except Exception:
+                pass
+            return
+
         try:
-            # Quitamos los botones inline en la copia del grupo
-            bot.edit_message_reply_markup(chat_id=chat_id, message_id=message.message_id, reply_markup=None)
+            bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
-        return  # Frenamos la ejecución para que no responda con errores de Admin
-        
 
-    # --- 2. EN GRUPOS ---
-    try:
-        bot.delete_message(chat_id, message.message_id)
-    except Exception:
-        pass
-
-    es_admin_g = False
-    try:
-        es_admin_g = es_administrador(bot, chat_id, user_id, message.from_user)
-    except Exception:
         es_admin_g = False
-
-    # Verificación de permisos para responder en grupo
-    if str(user_id) == str(CREADOR_ID) or es_admin_vip(bot, message.from_user) or es_admin_g:
         try:
-            # EVALUACIÓN DE EXCEPCIÓN EN GRUPOS PARA PORCENTAJE (1.0% vs 0.5%)
-            if es_admin_especial(message.from_user):
-                texto_grupo = construir_intervencion_texto_html(user=message.from_user, porcentaje=1.0)
-            else:
-                texto_grupo = construir_intervencion_texto_html(user=message.from_user, porcentaje=0.5)
+            es_admin_g = es_administrador(bot, chat_id, user_id, user)
+        except Exception:
+            es_admin_g = False
 
-            # SOLO si estamos en el grupo de admins, creamos los 2 botones VIP
+        es_staff = (
+            str(user_id) == str(CREADOR_ID)
+            or (user is not None and es_admin_vip(bot, user))
+            or es_admin_g
+        )
+
+        if not es_staff:
+            return
+
+        try:
+            if user is not None and es_admin_especial(user):
+                texto_grupo = construir_intervencion_texto_html(user=user, porcentaje=1.0)
+            else:
+                texto_grupo = construir_intervencion_texto_html(user=user, porcentaje=0.5)
+
             if str(chat_id) == str(CANAL_PRUEBA):
                 markup_intervencion = InlineKeyboardMarkup()
                 markup_intervencion.row(
-                    InlineKeyboardButton("🔄 Actualizar Cálculo", callback_data="refrescar_intervencion"),
-                    InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+                    InlineKeyboardButton(
+                        "🔄 Actualizar Cálculo", callback_data="refrescar_intervencion"
+                    ),
+                    InlineKeyboardButton("🗑 Borrar", callback_data="borrar_mensaje"),
                 )
             else:
                 markup_intervencion = None
 
-            # ENVIAMOS EL MENSAJE (Se envía en TODOS los grupos donde seas Admin/Propietario)
             msg_enviado = bot.send_message(
                 chat_id,
                 texto_grupo,
                 parse_mode="HTML",
-                reply_markup=markup_intervencion  # Será None en grupos normales, y con botones en Admin
+                reply_markup=markup_intervencion,
             )
-
-            # Autodestrucción del mensaje
             borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
-
         except Exception as e:
             print(f"Error enviando intervencion en grupo: {e}")
+        return
 
+    # --- 2. EN CHAT PRIVADO: Se exige pertenecer al grupo y tener VIP activo ---
+    if message.text and message.text.strip().startswith("/"):
+        try:
+            bot.delete_message(chat_id, message.message_id)
+        except Exception:
+            pass
+
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(
+            message,
+            "❌ No tienes acceso. Debes solicitar unirte al grupo de charla.",
+        )
+        return
+
+    if not es_usuario_vip_activo(bot, user, r):
+        responder_sin_acceso_vip(bot, chat_id)
+        return
+
+    markup_intervencion = InlineKeyboardMarkup()
+    markup_intervencion.add(
+        InlineKeyboardButton("🔄 Actualizar Cálculo", callback_data="refrescar_intervencion")
+    )
+
+    if user is not None and es_admin_especial(user):
+        texto_intervencion = construir_intervencion_texto_html(user=user, porcentaje=1.0)
     else:
-        # Si un usuario común intenta usarlo en el grupo, aplica el Rate Limit de aviso
-        ahora = time.time()
-        ultima_vez_aviso = grupos_tiempo_aviso.get(chat_id, 0)
+        texto_intervencion = construir_intervencion_texto_html(user=user, porcentaje=0.5)
 
-        if ahora - ultima_vez_aviso > RATE_LIMIT_AVISO:
-            try:
-                aviso = bot.send_message(
-                    chat_id,
-                    f"❌ <b>Comando exclusivo para Administradores.</b>\n\n"
-                    f"Hola @{message.from_user.username or message.from_user.first_name}. Para mantener el orden, este comando solo puede ser ejecutado por administradores.\n"
-                    f"👉 Consulta todas las tasas libremente en mi chat privado siendo Usuario Vip: @{BOT_USERNAME}",
-                    parse_mode="HTML"
-                )
-                grupos_tiempo_aviso[chat_id] = ahora
-                borrar_mensaje_luego(chat_id, aviso.message_id, 10)
-            except Exception:
-                pass
+    enviar_o_reemplazar_privado(
+        chat_id,
+        user_id,
+        texto_intervencion,
+        reply_markup=markup_intervencion,
+    )
+    return
+       
                 
                 
 def procesar_guias(message):

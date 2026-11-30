@@ -1605,26 +1605,40 @@ def cmd_mercado(message):
     if not es_chat_permitido(bot, message, CHATS_PERMITIDOS, USUARIOS_AUTORIZADOS, CREADOR_ID):
         return
 
-    # 2. En grupos: solo staff/admin operan; usuarios normales son ignorados
+    # 2. En grupos: misma jerarquía (Creador, Admin VIP o Administrador del grupo); usuarios normales ignorados
     if message.chat.type != "private":
         try:
             bot.delete_message(chat_id, message.message_id)
         except Exception:
             pass
 
-        es_staff = es_admin_o_creador_mercado(bot, chat_id, user_id, message)
+        es_admin_g = False
+        try:
+            if user_id is not None:
+                es_admin_g = es_administrador(bot, chat_id, user_id, user)
+        except Exception:
+            es_admin_g = False
+
+        es_staff = (
+            (user_id is not None and str(user_id) == str(CREADOR_ID))
+            or (user is not None and es_admin_vip(bot, user))
+            or es_admin_g
+        )
         if not es_staff:
             return
 
-        texto = construir_monitor_btc()
-        msg_enviado = bot.send_message(
-            chat_id,
-            texto,
-            parse_mode="HTML",
-            reply_markup=_teclado_mercado(chat_id, es_staff=es_staff),
-        )
-        if "TIEMPO_VIDA_TABLA" in globals():
-            borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
+        try:
+            texto = construir_monitor_btc()
+            msg_enviado = bot.send_message(
+                chat_id,
+                texto,
+                parse_mode="HTML",
+                reply_markup=_teclado_mercado(chat_id, es_staff=True),
+            )
+            if "TIEMPO_VIDA_TABLA" in globals():
+                borrar_mensaje_luego(chat_id, msg_enviado.message_id, TIEMPO_VIDA_TABLA)
+        except Exception as e:
+            print(f"Error enviando mercado en grupo: {e}")
         return
 
     # 3. En chat privado: borrar comando si aplica y validar VIP activo
@@ -1634,17 +1648,32 @@ def cmd_mercado(message):
         except Exception:
             pass
 
+    if not usuario_esta_unido(user_id):
+        bot.reply_to(
+            message,
+            "❌ No tienes acceso. Debes formar parte del grupo oficial para usar el bot.",
+        )
+        return
+
     if not es_usuario_vip_activo(bot, user, r):
         responder_sin_acceso_vip(bot, chat_id)
         return
 
-    texto = construir_monitor_btc()
-    bot.send_message(
-        chat_id,
-        texto,
-        parse_mode="HTML",
-        reply_markup=_teclado_mercado(chat_id, es_staff=False),
-    )
+    try:
+        texto = construir_monitor_btc()
+        enviar_o_reemplazar_privado(
+            chat_id,
+            user_id,
+            texto,
+            reply_markup=_teclado_mercado(chat_id, es_staff=False),
+        )
+    except Exception as e:
+        print(f"Error en mercado privado: {e}")
+        bot.send_message(
+            chat_id,
+            "❌ Error temporal al obtener datos del mercado.",
+        )
+
 
 
 

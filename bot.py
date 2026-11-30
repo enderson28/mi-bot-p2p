@@ -2623,7 +2623,7 @@ def cmd_vips_activos(message):
 
         msj += f"{e('ESTADISTICA', '📊')} <b>Total de Miembros VIP: {total_vips}</b>\n"
         msj += f"-----------------------------------------\n"
-        msj += f"{e('clic', '🕐')} <i>¿Quieres aparecer en la lista y desbloquear todas las funciones? Dale clic al bot @BancoIDV_bot para seguir los pasos y activar tu suscripción.</i>"
+        msj += f"{e('clic', '🕐')} <i>¿Quieres aparecer en la lista y desbloquear todas las funciones? Dale clic al bot @BancoIDV2_bot para seguir los pasos y activar tu suscripción.</i>"
 
         bot.send_message(message.chat.id, msj, parse_mode="HTML")
 

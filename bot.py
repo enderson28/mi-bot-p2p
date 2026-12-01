@@ -1374,9 +1374,11 @@ def construir_monitor_brecha_html():
 
 def obtener_teclado_brecha():
     markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("🔄 Actualizar Brecha", callback_data="refrescar_brecha"))
+    markup.row(
+        InlineKeyboardButton("🔄 Actualizar Brecha", callback_data="refrescar_brecha"),
+        InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje"),
+    )
     return markup
-
 
 @bot.message_handler(commands=["brecha"])
 def comando_brecha_canal(message):
@@ -1577,23 +1579,14 @@ def _es_admin_o_creador_mercado(bot, chat_id, user_id, message_obj):
 
 def _teclado_mercado(chat_id, es_staff=False):
     markup = types.InlineKeyboardMarkup()
-    if es_staff and str(chat_id) == str(CANAL_PRUEBA):
+    if es_staff or str(chat_id).isdigit():
         markup.row(
-            types.InlineKeyboardButton(
-                "🔄 Actualizar Mercado",
-                callback_data="actualizar_mercado"
-            ),
-            types.InlineKeyboardButton(
-                "🗑️ Borrar",
-                callback_data="borrar_mensaje"
-            )
+            types.InlineKeyboardButton("🔄 Actualizar Mercado", callback_data="actualizar_mercado"),
+            types.InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje"),
         )
     else:
         markup.add(
-            types.InlineKeyboardButton(
-                "🔄 Actualizar Mercado",
-                callback_data="actualizar_mercado"
-            )
+            types.InlineKeyboardButton("🔄 Actualizar Mercado", callback_data="actualizar_mercado")
         )
     return markup
 
@@ -2259,8 +2252,9 @@ def handle_tasas_comando(message):
     try:
         texto_resultado = construir_monitor_canal_html()
         markup_tasas = InlineKeyboardMarkup()
-        markup_tasas.add(
-            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas")
+        markup_tasas.row(
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas"),
+            InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje"),          
         )
         enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
         return
@@ -2339,7 +2333,9 @@ def handle_zinli_comando(message):
         texto_resultado = construir_monitor_zinli_html()
         markup_tasas = InlineKeyboardMarkup()
         markup_tasas.add(
-            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli")
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli"),
+            InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje"),
+        
         )
         enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
         return

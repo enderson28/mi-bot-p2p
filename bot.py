@@ -34,7 +34,7 @@ r = redis.from_url(redis_url) if redis_url else None
 # CONFIGURACIÓN Y VARIABLES GLOBALES
 # ==========================================
 TOKEN_TELEGRAM = os.getenv("TOKEN_TELEGRAM")
-bot = telebot.TeleBot(TOKEN_TELEGRAM)
+bot = telebot.TeleBot(TOKEN_TELEGRAM, num_threads=10)
 
 
 BOT_USERNAME = "BancoIDV2_bot" # Reemplaza con el alias de tu bot sin el @
@@ -1001,6 +1001,9 @@ def construir_monitor_canal_html():
         f"<blockquote>{e('ROJO', '💻')} <b>TOP 2 VENTA (VERIFICADOS)</b></blockquote>\n\n"
         f"{top_venta_txt}"
     )
+    
+    hora_actual = (datetime.now() - timedelta(hours=4)).strftime("%I:%M:%S %p")
+    texto += f"{e('MUNDO', '🌎')} <i>Última actualización: {hora_actual}</i>"
     return texto
 
 
@@ -2336,7 +2339,7 @@ def handle_zinli_comando(message):
         texto_resultado = construir_monitor_zinli_html()
         markup_tasas = InlineKeyboardMarkup()
         markup_tasas.add(
-            InlineKeyboardButton("Actualizar Tasas", callback_data="refrescar_canal_zinli")
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli")
         )
         enviar_o_reemplazar_privado(chat_id, user_id, texto_resultado, reply_markup=markup_tasas)
         return

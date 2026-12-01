@@ -3196,7 +3196,10 @@ def refrescar_canal_tasas_callback(call):
             InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
         )
     else:
-        markup.add(InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas"))
+        markup.add(
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_tasas"),
+            InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+        )
 
     try:
         bot.edit_message_text(
@@ -3242,7 +3245,10 @@ def refrescar_canal_zinli_callback(call):
             InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
         )
     else:
-        markup.add(InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli"))
+        markup.add(
+            InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_canal_zinli"),
+            InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+        )
 
     try:
         bot.edit_message_text(
@@ -3310,7 +3316,10 @@ def callback_refrescar_tasas(call):
                 InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
             )
         else:
-            markup_tasas.add(InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas"))
+            markup_tasas.add(
+                InlineKeyboardButton("🔄 Actualizar Tasas", callback_data="refrescar_tasas"),
+                InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+            )
 
         # 6. Editamos el mensaje
         bot.edit_message_text(
@@ -3363,7 +3372,10 @@ def handle_refrescar_tasas_bdv(call):
                 InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
             )
         else:
-            markup.add(InlineKeyboardButton("🔄 Actualizar Tasas BDV", callback_data="refrescar_tasas_bdv"))
+            markup.add(
+                InlineKeyboardButton("🔄 Actualizar Tasas BDV", callback_data="refrescar_tasas_bdv"),
+                InlineKeyboardButton("🗑️ Borrar", callback_data="borrar_mensaje")
+            )
 
         # 5. Editamos el mensaje
         bot.edit_message_text(

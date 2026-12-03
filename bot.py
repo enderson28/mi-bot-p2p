@@ -999,7 +999,7 @@ def construir_monitor_canal_html():
         f"{top_compra_txt}\n\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         f"<blockquote>{e('ROJO', '💻')} <b>TOP 2 VENTA (VERIFICADOS)</b></blockquote>\n\n"
-        f"{top_venta_txt}"\n\n"
+        f"{top_venta_txt}\n\n"
         "━━━━━━━━━━━━━━━━━━━━\n\n"
     )
     

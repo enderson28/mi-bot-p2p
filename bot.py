@@ -1000,6 +1000,7 @@ def construir_monitor_canal_html():
         "━━━━━━━━━━━━━━━━━━━━\n"
         f"<blockquote>{e('ROJO', '💻')} <b>TOP 2 VENTA (VERIFICADOS)</b></blockquote>\n\n"
         f"{top_venta_txt}"
+        "━━━━━━━━━━━━━━━━━━━━\n\n"
     )
     
     hora_actual = (datetime.now() - timedelta(hours=4)).strftime("%I:%M:%S %p")

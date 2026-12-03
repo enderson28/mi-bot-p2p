@@ -945,7 +945,7 @@ def _formatear_linea_top(idx, item):
         f"<b>{idx}.</b> <code>{item['precio']:,.2f}</code> Bs · "
         f"<b>{item['comercio']}</b> ✅\n"
         f"    <i>{item['ordenes']} órd. ({item['efectividad']:.1f}%) · "
-        f"{item['limite_min']:,.0f}BS Limit min\n"
+        f"{item['limite_min']:,.0f} BS Minimo\n"
         f"    {item['disponible']:,.2f} {e('USDT', '⚖️')} · {item['banco']}</i>"
     )
 

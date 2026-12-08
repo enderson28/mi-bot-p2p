@@ -1936,6 +1936,177 @@ def cmd_predicciones(message):
         )
 
 
+def _obtener_marcador_minuto_espn(evento_titulo):
+    """Intenta obtener marcador y minuto/estado en vivo desde la API pública de ESPN."""
+    try:
+        partes = evento_titulo.lower().replace(" vs ", " vs. ").split(" vs")
+        eq1 = partes[0].strip() if len(partes) > 0 else ""
+        eq2 = partes[1].lstrip(". ").strip() if len(partes) > 1 else ""
+        if not eq1:
+            return ""
+
+        ligas_espn = [
+            "uefa.champions",
+            "esp.1",
+            "eng.1",
+            "ita.1",
+            "ger.1",
+            "fra.1",
+        ]
+        for liga in ligas_espn:
+            url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
+            resp = requests.get(url, timeout=4)
+            if resp.status_code != 200:
+                continue
+            data = resp.json()
+            for ev in data.get("events", []):
+                nombre_ev = str(ev.get("name") or "").lower()
+                short_ev = str(ev.get("shortName") or "").lower()
+                texto_busqueda = f"{nombre_ev} {short_ev}"
+                if (eq1[:5] in texto_busqueda) or (eq2 and eq2[:5] in texto_busqueda):
+                    comp = (ev.get("competitions") or [{}])[0]
+                    competitors = comp.get("competitors") or []
+                    if len(competitors) >= 2:
+                        g1 = competitors[0].get("score", "0")
+                        g2 = competitors[1].get("score", "0")
+                        estado_obj = ev.get("status") or {}
+                        reloj = str((estado_obj.get("displayClock") or "")).strip()
+                        det = str(((estado_obj.get("type") or {}).get("shortDetail") or "")).strip()
+                        info_tiempo = reloj or det
+                        if info_tiempo:
+                            return f"⚽ <b>{g1}-{g2}</b> ({info_tiempo})"
+                        return f"⚽ <b>{g1}-{g2}</b>"
+    except Exception:
+        pass
+    return ""
+
+
+def _refrescar_y_enriquecer_predicciones_en_vivo():
+    """Consulta volumen/porcentajes frescos en vivo, intenta sumar goles/minuto y guarda en Redis."""
+    url_futbol = (
+        "https://gamma-api.polymarket.com/events"
+        "?tag_slug=soccer&active=true&closed=false&order=volume24hr&ascending=false&limit=30"
+    )
+    try:
+        headers = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"}
+        res = requests.get(url_futbol, headers=headers, timeout=6)
+        if res.status_code != 200:
+            return False
+
+        eventos = res.json()
+        if not isinstance(eventos, list):
+            return False
+
+        candidatos = []
+        partidos_vistos = set()
+
+        for ev in eventos:
+            if not isinstance(ev, dict) or ev.get("closed"):
+                continue
+
+            titulo = str(ev.get("title") or "").strip()
+            if not titulo:
+                continue
+
+            titulo_lower = titulo.lower()
+            if "more markets" in titulo_lower or "exact score" in titulo_lower:
+                continue
+
+            clave_partido = titulo_lower.split(" - ")[0].strip()
+            if clave_partido in partidos_vistos:
+                continue
+
+            mercados_ev = ev.get("markets") or []
+            if not isinstance(mercados_ev, list) or len(mercados_ev) == 0:
+                continue
+
+            opciones_partido = []
+            if len(mercados_ev) >= 3:
+                for m in mercados_ev[:3]:
+                    if not isinstance(m, dict):
+                        continue
+                    nombre_op = str(m.get("groupItemTitle") or m.get("question") or "").strip()
+                    prices_raw = m.get("outcomePrices")
+                    try:
+                        prices = json.loads(prices_raw) if isinstance(prices_raw, str) else (prices_raw or [])
+                        if nombre_op and len(prices) > 0:
+                            pct = round(float(prices[0]) * 100)
+                            if 0 <= pct <= 100:
+                                etiqueta = "Empate" if "draw" in nombre_op.lower() else nombre_op[:14]
+                                opciones_partido.append((etiqueta, f"{pct}%"))
+                    except Exception:
+                        pass
+
+            if len(opciones_partido) < 2:
+                opciones_partido = []
+                m0 = mercados_ev[0]
+                if isinstance(m0, dict):
+                    outcomes_raw = m0.get("outcomes")
+                    prices_raw = m0.get("outcomePrices")
+                    try:
+                        outcomes = json.loads(outcomes_raw) if isinstance(outcomes_raw, str) else (outcomes_raw or [])
+                        prices = json.loads(prices_raw) if isinstance(prices_raw, str) else (prices_raw or [])
+                        for idx, op_name in enumerate(outcomes):
+                            if idx < len(prices):
+                                pct = round(float(prices[idx]) * 100)
+                                if 0 <= pct <= 100:
+                                    etiqueta = "Empate" if "draw" in str(op_name).lower() else str(op_name)[:14]
+                                    opciones_partido.append((etiqueta, f"{pct}%"))
+                    except Exception:
+                        pass
+
+            if len(opciones_partido) < 2:
+                continue
+
+            partidos_vistos.add(clave_partido)
+
+            vol_num = float(ev.get("volume24hr") or ev.get("volume") or 0)
+            if vol_num >= 1_000_000:
+                vol_str = f"${vol_num / 1_000_000:.2f}M"
+            elif vol_num >= 1_000:
+                vol_str = f"${vol_num / 1_000:.2f}K"
+            else:
+                vol_str = f"${vol_num:.0f}"
+
+            es_en_vivo = bool(ev.get("live"))
+            estado = "En vivo" if es_en_vivo else "Programado"
+
+            marcador_txt = _obtener_marcador_minuto_espn(titulo) if es_en_vivo else ""
+            if marcador_txt:
+                estado = f"{estado} · {marcador_txt}"
+
+            liga = "Fútbol"
+            tags = ev.get("tags") or []
+            if isinstance(tags, list):
+                for t in tags:
+                    if isinstance(t, dict):
+                        lbl = str(t.get("label") or "").strip()
+                        if lbl and lbl.lower() not in ("sports", "soccer", "games"):
+                            liga = f"Fútbol · {lbl}"
+                            break
+
+            candidatos.append((
+                1 if es_en_vivo else 0,
+                vol_num,
+                {
+                    "evento": titulo[:75],
+                    "categoria": liga,
+                    "volumen": vol_str,
+                    "opciones": opciones_partido[:3],
+                    "estado": estado,
+                },
+            ))
+
+        candidatos.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        top5_fresco = [item[2] for item in candidatos[:5]]
+        if top5_fresco and "guardar_predicciones_top5" in globals():
+            guardar_predicciones_top5(top5_fresco)
+            return True
+    except Exception as e:
+        print(f"⚠️ Error refrescando predicciones en vivo: {e}")
+    return False
+
+
 @bot.callback_query_handler(func=lambda call: call.data == "refrescar_predicciones")
 def cb_refrescar_predicciones(call):
     if not call.message:
@@ -1963,6 +2134,7 @@ def cb_refrescar_predicciones(call):
         )
         return
 
+    _refrescar_y_enriquecer_predicciones_en_vivo()
     nuevo_texto = construir_monitor_predicciones_html()
     try:
         bot.edit_message_text(
@@ -1979,6 +2151,7 @@ def cb_refrescar_predicciones(call):
         else:
             print(f"Error al editar mensaje de predicciones: {e}")
             bot.answer_callback_query(call.id, "⚠️ Error al actualizar")
+)
 
 
 @bot.message_handler(commands=["cedula"])

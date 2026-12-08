@@ -21,6 +21,7 @@ from emojis import TG_EMOJIS, e
 from comandos import comando_comandos, comando_admin
 import re
 import urllib3
+import unicodedata
 from bs4 import BeautifulSoup
 # Desactivar avisos de certificados SSL
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -1936,13 +1937,25 @@ def cmd_predicciones(message):
         )
 
 
+def _normalizar_texto_equipo(texto):
+    limpio = unicodedata.normalize("NFKD", str(texto or "").lower())
+    limpio = "".join(ch for ch in limpio if not unicedata.combining(ch))
+    for prefijo in ("fc ", "cf ", "sk ", "fk ", "ac ", "sc ", "ss ", "ssc ", "as ", "uc "):
+        if limpio.startswith(prefijo):
+            limpio = limpio[len(prefijo):]
+    return limpio.strip()
+
+
 def _obtener_marcador_minuto_espn(evento_titulo):
     """Intenta obtener marcador y minuto/estado en vivo desde la API pública de ESPN."""
     try:
-        partes = evento_titulo.lower().replace(" vs ", " vs. ").split(" vs")
-        eq1 = partes[0].strip() if len(partes) > 0 else ""
-        eq2 = partes[1].lstrip(". ").strip() if len(partes) > 1 else ""
-        if not eq1:
+        partes = evento_titulo.lower().replace(" vs. ", " vs ").split(" vs ")
+        eq1 = _normalizar_texto_equipo(partes[0] if len(partes) > 0 else "")
+        eq2 = _normalizar_texto_equipo(partes[1] if len(partes) > 1 else "")
+
+        palabras_eq1 = [w for w in eq1.split() if len(w) >= 4]
+        palabras_eq2 = [w for w in eq2.split() if len(w) >= 4]
+        if not palabras_eq1 and not palabras_eq2:
             return ""
 
         ligas_espn = [
@@ -1955,15 +1968,19 @@ def _obtener_marcador_minuto_espn(evento_titulo):
         ]
         for liga in ligas_espn:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
-            resp = requests.get(url, timeout=2.5)
+            resp = requests.get(url, timeout=3)
             if resp.status_code != 200:
                 continue
             data = resp.json()
             for ev in data.get("events", []):
-                nombre_ev = str(ev.get("name") or "").lower()
-                short_ev = str(ev.get("shortName") or "").lower()
+                nombre_ev = _normalizar_texto_equipo(ev.get("name") or "")
+                short_ev = _normalizar_texto_equipo(ev.get("shortName") or "")
                 texto_busqueda = f"{nombre_ev} {short_ev}"
-                if (eq1[:5] in texto_busqueda) or (eq2 and eq2[:5] in texto_busqueda):
+
+                match_1 = any(p in texto_busqueda for p in palabras_eq1)
+                match_2 = any(p in texto_busqueda for p in palabras_eq2)
+
+                if match_1 or match_2:
                     comp = (ev.get("competitions") or [{}])[0]
                     competitors = comp.get("competitors") or []
                     if len(competitors) >= 2:
@@ -1979,6 +1996,7 @@ def _obtener_marcador_minuto_espn(evento_titulo):
     except Exception:
         pass
     return ""
+
 
 
 def _refrescar_y_enriquecer_predicciones_en_vivo():

@@ -1939,7 +1939,7 @@ def cmd_predicciones(message):
 
 def _normalizar_texto_equipo(texto):
     limpio = unicodedata.normalize("NFKD", str(texto or "").lower())
-    limpio = "".join(ch for ch in limpio if not unicedata.combining(ch))
+    limpio = "".join(ch for ch in limpio if not unicodedata.combining(ch))
     for prefijo in ("fc ", "cf ", "sk ", "fk ", "ac ", "sc ", "ss ", "ssc ", "as ", "uc "):
         if limpio.startswith(prefijo):
             limpio = limpio[len(prefijo):]

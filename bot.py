@@ -1955,7 +1955,7 @@ def _obtener_marcador_minuto_espn(evento_titulo):
         ]
         for liga in ligas_espn:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
-            resp = requests.get(url, timeout=4)
+            resp = requests.get(url, timeout=2.5)
             if resp.status_code != 200:
                 continue
             data = resp.json()

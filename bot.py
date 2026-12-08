@@ -2151,7 +2151,6 @@ def cb_refrescar_predicciones(call):
         else:
             print(f"Error al editar mensaje de predicciones: {e}")
             bot.answer_callback_query(call.id, "⚠️ Error al actualizar")
-)
 
 
 @bot.message_handler(commands=["cedula"])

@@ -1965,7 +1965,8 @@ def _obtener_marcador_minuto_espn(evento_titulo):
             "ita.1",
             "ger.1",
             "fra.1",
-            "all",
+            "col.1",
+            "per.1",
         ]
         for liga in ligas_espn:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"

@@ -2004,6 +2004,7 @@ def _obtener_marcador_minuto_espn(evento_titulo):
 
 
 
+
 def _formatear_hora_vet_desde_iso(iso_str):
     if not iso_str:
         return ""
@@ -2026,9 +2027,20 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
         "https://gamma-api.polymarket.com/events"
         "?tag_slug=soccer&active=true&closed=false&order=volume24hr&ascending=false&limit=30"
     )
+    palabras_futuro = (
+        "2026",
+        "2027",
+        "2028",
+        "champion",
+        "winner",
+        "to win",
+        "relegated",
+        "golden boot",
+        "ballon d'or",
+    )
     try:
         headers = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"}
-        res = requests.get(url_futbol, headers=headers, timeout=3)
+        res = requests.get(url_futbol, headers=headers, timeout=6)
         if res.status_code != 200:
             return False
 
@@ -2049,6 +2061,8 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
 
             titulo_lower = titulo.lower()
             if "more markets" in titulo_lower or "exact score" in titulo_lower:
+                continue
+            if any(p in titulo_lower for p in palabras_futuro):
                 continue
 
             clave_partido = titulo_lower.split(" - ")[0].strip()
@@ -2149,7 +2163,6 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
     except Exception as e:
         print(f"⚠️ Error refrescando predicciones en vivo: {e}")
     return False
-
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "refrescar_predicciones")

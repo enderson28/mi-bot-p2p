@@ -1965,6 +1965,7 @@ def _obtener_marcador_minuto_espn(evento_titulo):
             "ita.1",
             "ger.1",
             "fra.1",
+            "all",
         ]
         for liga in ligas_espn:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
@@ -2023,7 +2024,7 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
     )
     try:
         headers = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"}
-        res = requests.get(url_futbol, headers=headers, timeout=6)
+        res = requests.get(url_futbol, headers=headers, timeout=3)
         if res.status_code != 200:
             return False
 

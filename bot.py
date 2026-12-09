@@ -1999,6 +1999,22 @@ def _obtener_marcador_minuto_espn(evento_titulo):
 
 
 
+def _formatear_hora_vet_desde_iso(iso_str):
+    if not iso_str:
+        return ""
+    try:
+        limpio = str(iso_str).strip().replace("Z", "+00:00")
+        dt = datetime.fromisoformat(limpio)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt_vet = dt.astimezone(timezone(timedelta(hours=-4)))
+        if dt_vet.hour == 0 and dt_vet.minute == 0:
+            return ""
+        return dt_vet.strftime("%I:%M %p")
+    except Exception:
+        return ""
+
+
 def _refrescar_y_enriquecer_predicciones_en_vivo():
     """Consulta volumen/porcentajes frescos en vivo, intenta sumar goles/minuto y guarda en Redis."""
     url_futbol = (
@@ -2087,11 +2103,16 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
                 vol_str = f"${vol_num:.0f}"
 
             es_en_vivo = bool(ev.get("live"))
-            estado = "En vivo" if es_en_vivo else "Programado"
-
-            marcador_txt = _obtener_marcador_minuto_espn(titulo) if es_en_vivo else ""
-            if marcador_txt:
-                estado = f"{estado} · {marcador_txt}"
+            if es_en_vivo:
+                estado = "En vivo"
+                marcador_txt = _obtener_marcador_minuto_espn(titulo)
+                if marcador_txt:
+                    estado = f"{estado} · {marcador_txt}"
+            else:
+                hora_partido = _formatear_hora_vet_desde_iso(
+                    ev.get("startDate") or ev.get("startTime") or ev.get("endDate")
+                )
+                estado = f"Programado · {hora_partido}" if hora_partido else "Programado"
 
             liga = "Fútbol"
             tags = ev.get("tags") or []
@@ -2123,6 +2144,7 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
     except Exception as e:
         print(f"⚠️ Error refrescando predicciones en vivo: {e}")
     return False
+
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "refrescar_predicciones")

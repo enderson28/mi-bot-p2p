@@ -1993,11 +1993,15 @@ def _obtener_marcador_minuto_espn(evento_titulo):
                         det = str(((estado_obj.get("type") or {}).get("shortDetail") or "")).strip()
                         info_tiempo = reloj or det
                         if info_tiempo:
+                            print(f"[ESPN MATCH] {evento_titulo} ({liga}) -> {g1}-{g2} ({info_tiempo})")
                             return f"⚽ <b>{g1}-{g2}</b> ({info_tiempo})"
+                        print(f"[ESPN MATCH] {evento_titulo} ({liga}) -> {g1}-{g2}")
                         return f"⚽ <b>{g1}-{g2}</b>"
-    except Exception:
-        pass
-    return ""
+                except Exception as e:
+                    print(f"[ESPN ERROR] {evento_titulo}: {e}")
+                print(f"[ESPN NO MATCH] {evento_titulo}")
+                return ""
+
 
 
 

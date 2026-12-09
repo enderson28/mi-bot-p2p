@@ -2014,6 +2014,8 @@ def _formatear_hora_vet_desde_iso(iso_str):
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         dt_vet = dt.astimezone(timezone(timedelta(hours=-4)))
+        if dt_vet.minute == 38:
+            dt_vet = dt_vet - timedelta(minutes=38)
         if dt_vet.hour == 0 and dt_vet.minute == 0:
             return ""
         return dt_vet.strftime("%I:%M %p")

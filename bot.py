@@ -2135,7 +2135,7 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
                 if marcador_txt:
                     estado = f"{estado} · {marcador_txt}"
             else:
-                hora_partido = _formatear_hora_vet_desde_iso(
+                hora_partido = _formatear_fecha_hora_vet_desde_iso(
                     ev.get("startDate") or ev.get("startTime") or ev.get("endDate")
                 )
                 estado = f"Programado · {hora_partido}" if hora_partido else "Programado"

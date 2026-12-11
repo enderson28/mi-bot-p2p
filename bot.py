@@ -1967,6 +1967,7 @@ def _obtener_marcador_minuto_espn(evento_titulo):
             "fra.1",
             "col.1",
             "per.1",
+            "ksa.1",
         ]
         for liga in ligas_espn:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
@@ -2024,6 +2025,7 @@ def _obtener_hora_programada_espn_vet(evento_titulo):
             "fra.1",
             "col.1",
             "per.1",
+            "ksa.1",
         ]
         for liga in ligas_espn:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"

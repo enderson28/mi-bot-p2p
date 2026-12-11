@@ -2005,7 +2005,7 @@ def _obtener_marcador_minuto_espn(evento_titulo):
 
 
 
-def _formatear_hora_vet_desde_iso(iso_str):
+def _formatear_fecha_hora_vet_desde_iso(iso_str):
     if not iso_str:
         return ""
     try:
@@ -2014,13 +2014,18 @@ def _formatear_hora_vet_desde_iso(iso_str):
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         dt_vet = dt.astimezone(timezone(timedelta(hours=-4)))
-        if dt_vet.minute == 38:
-            dt_vet = dt_vet - timedelta(minutes=38)
-        if dt_vet.hour == 0 and dt_vet.minute == 0:
-            return ""
-        return dt_vet.strftime("%I:%M %p")
+        if dt_vet.minute in (28, 38):
+            dt_vet = dt_vet - timedelta(minutes=dt_vet.minute)
+        hora_txt = ""
+        if not (dt_vet.hour == 0 and dt_vet.minute == 0):
+            hora_txt = dt_vet.strftime("%I:%M %p")
+        fecha_txt = dt_vet.strftime("%d/%m")
+        if fecha_txt and hora_txt:
+            return f"{fecha_txt} · {hora_txt}"
+        return fecha_txt or hora_txt
     except Exception:
         return ""
+
 
 
 def _refrescar_y_enriquecer_predicciones_en_vivo():

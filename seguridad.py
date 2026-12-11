@@ -200,7 +200,7 @@ def limpiar_comandos_chat(bot, message):
 
         if comando in COMANDOS_GROUP_HELP:
             # Borrado no bloqueante tras 5 segundos para que Group Help procese primero
-            timer = threading.Timer(90.0, _borrar_mensaje_diferido, args=(bot, message.chat.id, message.message_id))
+            timer = threading.Timer(3.0, _borrar_mensaje_diferido, args=(bot, message.chat.id, message.message_id))
             timer.daemon = True
             timer.start()
             return True

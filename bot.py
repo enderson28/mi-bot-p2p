@@ -3990,46 +3990,7 @@ class WebhookHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b'{"status": "error", "message": "Error interno"}')
                 return
 
-        elif self.path == "/actualizar_predicciones":
-            try:
-                content_length = int(self.headers.get("Content-Length", 0))
-                post_data = self.rfile.read(content_length)
-
-                datos = json.loads(post_data.decode("utf-8"))
-                clave = datos.get("clave")
-                top5 = datos.get("top5")
-
-                clave_esperada = globals().get("CLAVE_SECRETA_BCV", clave)
-                if clave != clave_esperada:
-                    self.send_response(401)
-                    self.send_header("Content-Type", "application/json")
-                    self.end_headers()
-                    self.wfile.write(b'{"status": "error", "message": "No autorizado"}')
-                    return
-
-                if isinstance(top5, list) and len(top5) > 0:
-                    if "guardar_predicciones_top5" in globals() and guardar_predicciones_top5(top5):
-                        print(f"✅ [WEBHOOK] Top 5 predicciones guardadas en Redis ({len(top5)} items)")
-                        self.send_response(200)
-                        self.send_header("Content-Type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(b'{"status": "success", "message": "Predicciones guardadas"}')
-                        return
-
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json")
-                self.end_headers()
-                self.wfile.write(b'{"status": "error", "message": "Lista top5 invalida o vacia"}')
-                return
-
-            except Exception as e:
-                print(f"❌ Error en webhook predicciones: {e}")
-                self.send_response(500)
-                self.send_header("Content-Type", "application/json")
-                self.end_headers()
-                self.wfile.write(b'{"status": "error", "message": "Error interno"}')
-                return
-
+        
         else:
             self.send_response(404)
             self.send_header("Content-Type", "application/json")

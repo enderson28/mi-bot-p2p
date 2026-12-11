@@ -2003,6 +2003,56 @@ def _obtener_marcador_minuto_espn(evento_titulo):
     return ""
 
 
+def _obtener_hora_programada_espn_vet(evento_titulo):
+    """Devuelve la hora programada en VET (UTC-4) desde ESPN si el partido aparece en el scoreboard."""
+    try:
+        partes = evento_titulo.lower().replace(" vs. ", " vs ").split(" vs ")
+        eq1 = _normalizar_texto_equipo(partes[0] if len(partes) > 0 else "")
+        eq2 = _normalizar_texto_equipo(partes[1] if len(partes) > 1 else "")
+
+        palabras_eq1 = [w for w in eq1.split() if len(w) >= 4]
+        palabras_eq2 = [w for w in eq2.split() if len(w) >= 4]
+        if not palabras_eq1 and not palabras_eq2:
+            return ""
+
+        ligas_espn = [
+            "uefa.champions",
+            "esp.1",
+            "eng.1",
+            "ita.1",
+            "ger.1",
+            "fra.1",
+            "col.1",
+            "per.1",
+        ]
+        for liga in ligas_espn:
+            url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
+            resp = requests.get(url, timeout=3)
+            if resp.status_code != 200:
+                continue
+            data = resp.json()
+            for ev in data.get("events", []):
+                nombre_ev = _normalizar_texto_equipo(ev.get("name") or "")
+                short_ev = _normalizar_texto_equipo(ev.get("shortName") or "")
+                texto_busqueda = f"{nombre_ev} {short_ev}"
+
+                match_1 = any(p in texto_busqueda for p in palabras_eq1)
+                match_2 = any(p in texto_busqueda for p in palabras_eq2)
+
+                if match_1 or match_2:
+                    comp = (ev.get("competitions") or [{}])[0]
+                    fecha_iso = ev.get("date") or comp.get("date")
+                    if not fecha_iso:
+                        continue
+                    limpio = str(fecha_iso).strip().replace("Z", "+00:00")
+                    dt = datetime.fromisoformat(limpio)
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    dt_vet = dt.astimezone(timezone(timedelta(hours=-4)))
+                    return dt_vet.strftime("%I:%M %p")
+    except Exception as e:
+        print(f"[ESPN HORA ERROR] {evento_titulo}: {e}")
+    return ""
 
 
 def _formatear_fecha_hora_vet_desde_iso(iso_str):
@@ -2135,9 +2185,7 @@ def _refrescar_y_enriquecer_predicciones_en_vivo():
                 if marcador_txt:
                     estado = f"{estado} · {marcador_txt}"
             else:
-                hora_partido = _formatear_fecha_hora_vet_desde_iso(
-                    ev.get("startDate") or ev.get("startTime") or ev.get("endDate")
-                )
+                hora_partido = _obtener_hora_programada_espn_vet(titulo)
                 estado = f"Programado · {hora_partido}" if hora_partido else "Programado"
 
             liga = "Fútbol"

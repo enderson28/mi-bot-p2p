@@ -340,22 +340,22 @@ def comando_start_privado(message):
 
 def obtener_datos_bcv_validos():
     datos_defecto = {
-        "tasa_hoy": 926.359,
-        "fecha_hoy": "Viernes, 27 Noviembre 2026",
+        "tasa_hoy": 939.558,
+        "fecha_hoy": "Martes, 15 Diciembre 2026",
         "tasa_manana": 0.0,
         "fecha_manana": "",
-        "tasa_anterior": 924.353,
-        "fecha_anterior": "Jueves, 26 Noviembre 2026",
-        "fecha_ultima_rotacion": "Viernes, 27 Noviembre 2026"
+        "tasa_anterior": 939.323,
+        "fecha_anterior": "Lunes, 14 Diciembre 2026",
+        "fecha_ultima_rotacion": "Martes, 15 Diciembre 2026"
     }
 
     try:
         if 'r' in globals() and r:
-            val = r.get("bcv_datos_v19")
+            val = r.get("bcv_datos_v1")
             if val:
                 datos = json.loads(val)
             else:
-                r.set("bcv_datos_v19", json.dumps(datos_defecto))
+                r.set("bcv_datos_v1", json.dumps(datos_defecto))
                 datos = datos_defecto.copy()
 
             # ROTACIÓN AUTOMÁTICA DE MEDIANOCHE
@@ -386,7 +386,7 @@ def obtener_datos_bcv_validos():
                 datos["fecha_manana"] = ""
                 datos["fecha_ultima_rotacion"] = fecha_hoy_sistema
 
-                r.set("bcv_datos_v19", json.dumps(datos))
+                r.set("bcv_datos_v1", json.dumps(datos))
                 print(f"🔥 [ROTACIÓN NOCTURNA] Tasa de mañana ({tasa_manana_val}) promovida a Tasa Hoy para {fecha_hoy_sistema}")
 
             return datos
@@ -3849,7 +3849,7 @@ def cmd_rotar_bcv_emergencia(message):
         datos["fecha_manana"] = ""
         datos["fecha_ultima_rotacion"] = fecha_sistema_ve
 
-        r.set("bcv_datos_v18", json.dumps(datos))
+        r.set("bcv_datos_v1", json.dumps(datos))
 
         bot.reply_to(
             message,
@@ -3960,7 +3960,7 @@ class WebhookHandler(http.server.BaseHTTPRequestHandler):
                         datos_bcv["fecha_manana"] = fecha_nueva
 
                         if "r" in globals() and r:
-                            r.set("bcv_datos_v19", json.dumps(datos_bcv))
+                            r.set("bcv_datos_v1", json.dumps(datos_bcv))
 
                         print(f"✅ [WEBHOOK] Tasa de mañana ({tasa_nueva}) y fecha ({fecha_nueva}) guardadas en Redis")
                         self.send_response(200)

@@ -351,11 +351,11 @@ def obtener_datos_bcv_validos():
 
     try:
         if 'r' in globals() and r:
-            val = r.get("bcv_datos_v1")
+            val = r.get("bcv_datos_v20")
             if val:
                 datos = json.loads(val)
             else:
-                r.set("bcv_datos_v1", json.dumps(datos_defecto))
+                r.set("bcv_datos_v20", json.dumps(datos_defecto))
                 datos = datos_defecto.copy()
 
             # ROTACIÓN AUTOMÁTICA DE MEDIANOCHE
@@ -386,7 +386,7 @@ def obtener_datos_bcv_validos():
                 datos["fecha_manana"] = ""
                 datos["fecha_ultima_rotacion"] = fecha_hoy_sistema
 
-                r.set("bcv_datos_v1", json.dumps(datos))
+                r.set("bcv_datos_v20", json.dumps(datos))
                 print(f"🔥 [ROTACIÓN NOCTURNA] Tasa de mañana ({tasa_manana_val}) promovida a Tasa Hoy para {fecha_hoy_sistema}")
 
             return datos
@@ -3807,7 +3807,7 @@ def cmd_rotar_bcv_emergencia(message):
         return
 
     try:
-        raw = r.get("bcv_datos_v1")
+        raw = r.get("bcv_datos_v20")
         if not raw:
             bot.reply_to(message, "⚠️ No hay datos en `bcv_datos_v1` en Redis.", parse_mode="Markdown")
             return
@@ -3960,7 +3960,7 @@ class WebhookHandler(http.server.BaseHTTPRequestHandler):
                         datos_bcv["fecha_manana"] = fecha_nueva
 
                         if "r" in globals() and r:
-                            r.set("bcv_datos_v1", json.dumps(datos_bcv))
+                            r.set("bcv_datos_v20", json.dumps(datos_bcv))
 
                         print(f"✅ [WEBHOOK] Tasa de mañana ({tasa_nueva}) y fecha ({fecha_nueva}) guardadas en Redis")
                         self.send_response(200)

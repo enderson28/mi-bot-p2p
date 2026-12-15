@@ -3807,9 +3807,9 @@ def cmd_rotar_bcv_emergencia(message):
         return
 
     try:
-        raw = r.get("bcv_datos_v18")
+        raw = r.get("bcv_datos_v1")
         if not raw:
-            bot.reply_to(message, "⚠️ No hay datos en `bcv_datos_v18` en Redis.", parse_mode="Markdown")
+            bot.reply_to(message, "⚠️ No hay datos en `bcv_datos_v1` en Redis.", parse_mode="Markdown")
             return
 
         datos = json.loads(raw)

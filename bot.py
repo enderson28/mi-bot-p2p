@@ -351,11 +351,11 @@ def obtener_datos_bcv_validos():
 
     try:
         if 'r' in globals() and r:
-            val = r.get("bcv_datos_v20")
+            val = r.get("bcv_datos_v22")
             if val:
                 datos = json.loads(val)
             else:
-                r.set("bcv_datos_v20", json.dumps(datos_defecto))
+                r.set("bcv_datos_v22", json.dumps(datos_defecto))
                 datos = datos_defecto.copy()
 
             # ROTACIÓN AUTOMÁTICA DE MEDIANOCHE
@@ -386,7 +386,7 @@ def obtener_datos_bcv_validos():
                 datos["fecha_manana"] = ""
                 datos["fecha_ultima_rotacion"] = fecha_hoy_sistema
 
-                r.set("bcv_datos_v20", json.dumps(datos))
+                r.set("bcv_datos_v22", json.dumps(datos))
                 print(f"🔥 [ROTACIÓN NOCTURNA] Tasa de mañana ({tasa_manana_val}) promovida a Tasa Hoy para {fecha_hoy_sistema}")
 
             return datos
@@ -3807,7 +3807,7 @@ def cmd_rotar_bcv_emergencia(message):
         return
 
     try:
-        raw = r.get("bcv_datos_v20")
+        raw = r.get("bcv_datos_v22")
         if not raw:
             bot.reply_to(message, "⚠️ No hay datos en `bcv_datos_v1` en Redis.", parse_mode="Markdown")
             return
@@ -3890,6 +3890,7 @@ def filtro_seguridad_chat(message):
         return
             
 
+
 # RECEPTOR WEBHOOK PARA EL CAZADOR
 CLAVE_SECRETA_BCV = os.getenv("CLAVE_SECRETA_BCV")
 
@@ -3918,7 +3919,7 @@ class WebhookHandler(http.server.BaseHTTPRequestHandler):
                     try:
                         tasa_str = str(tasa_raw).replace("Bs.", "").replace("Bs", "").strip()
                         if "," in tasa_str and "." in tasa_str:
-                            tasa_str = tasa_str.replace(".", "")
+                            tasa_str = tasa_str.replace(",", "")
                         elif "," in tasa_str:
                             tasa_str = tasa_str.replace(",", ".")
                         tasa_nueva = float(tasa_str)
@@ -3960,9 +3961,9 @@ class WebhookHandler(http.server.BaseHTTPRequestHandler):
                         datos_bcv["fecha_manana"] = fecha_nueva
 
                         if "r" in globals() and r:
-                            r.set("bcv_datos_v20", json.dumps(datos_bcv))
+                            r.set("bcv_datos_v22", json.dumps(datos_bcv))
 
-                        print(f"✅ [WEBHOOK] Tasa de mañana ({tasa_nueva}) y fecha ({fecha_nueva}) guardadas en Redis")
+                        print(f"✅ [WEBHOOK] Tasa de mañana ({tasa_nueva}) y fecha ({fecha_nueva}) guardadas en Redis.")
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json")
                         self.end_headers()
@@ -3990,13 +3991,6 @@ class WebhookHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b'{"status": "error", "message": "Error interno"}')
                 return
 
-        
-        else:
-            self.send_response(404)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(b'{"status": "error", "message": "Ruta no encontrada"}')
-
     def log_message(self, format, *args):
         # Evita llenar los logs de Railway con cada ping HTTP estándar
         return
@@ -4006,9 +4000,8 @@ def iniciar_servidor_receptor():
     port = int(os.getenv("PORT", 8080))
     handler = WebhookHandler
     with socketserver.TCPServer(("", port), handler) as httpd:
-        print(f"📡 Receptor de webhooks escuchando en el puerto ({port})")
+        print(f"📡 Receptor de tasas escuchando en el puerto {port}")
         httpd.serve_forever()
-
            
 
 # ==========================================

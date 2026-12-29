@@ -3,20 +3,32 @@ from emojis import TG_EMOJIS, e
 
 PROPIETARIO_ID = 5073264705  # Tu ID
 
-ADMINS_IDS = [
+COFUNDADORES_IDS = [
+    8166481937,   #Cilita 
+    7816422089,  # Enderson secundario                  
+]
+ILUMINATIS_IDS = [
     8418460698,  # Carlos
-    5470672620, # Alejandro
-    5971008307, # dip
-    6299629267, # Osvaldo
-    693849279,  # Sylar
-    6422576568, # J D
-    7816422089, # Enderson secundario
-    1676933074,  #Antony
-    8166481937, # Cilita
-    8573557834, # Lionel messi
-    1920750484 # CR7
+    5470672620,  # Alejandro
+    6299629267,  #Oso
+    693849279,   # Sylar
+    8573557834,  # Lionel messi
+    1920750484,  # CR7
+    1746316458,  # Cucurella
+    6107750160,  #Kuro
+]
+MASCOTAS_IDS = [1855531013] #Luis
+DOMADOS_IDS = [1770838590] #Arnaldy
+ESTAFADORES_IDS = [1254289643]  # Dark , ID de broma para tu amigo admin
+NUEVA_ESCUELA_IDS = [
+    421188872, #Moisés 
+    8971327009, #Maximiliano 
+    1108104044 #Valeria  
 ]
 
+NOMBRES_FALLBACK = {
+    7816422089: "Enderson secundario",
+}
 def comando_comandos(bot, message):
     # Autodestruir el mensaje ejecutor /comandos
     try:
@@ -75,8 +87,21 @@ def comando_comandos(bot, message):
     bot.send_message(message.chat.id, texto, parse_mode="HTML")
 
 
+def _formatear_lista_menciones(bot, chat_id, ids_lista, etiqueta_vacia="Sin asignar aún."):
+    if not ids_lista:
+        return f"<i>{etiqueta_vacia}</i>"
+    menciones = []
+    for uid in ids_lista:
+        try:
+            miembro = bot.get_chat_member(chat_id, uid)
+            nombre = miembro.user.first_name or NOMBRES_FALLBACK.get(uid) or f"Usuario [{uid}]"
+        except Exception:
+            nombre = NOMBRES_FALLBACK.get(uid) or f"Usuario [{uid}]"
+        menciones.append(f'• <a href="tg://user?id={uid}">{nombre}</a>')
+    return "\n".join(menciones)
+
+
 def comando_admin(bot, message):
-    # Autodestruir el mensaje ejecutor /admin
     try:
         bot.delete_message(message.chat.id, message.message_id)
     except Exception:
@@ -84,7 +109,6 @@ def comando_admin(bot, message):
 
     chat_id = message.chat.id
 
-    # 1. Mención dinámica del Propietario
     try:
         user_prop = bot.get_chat_member(chat_id, PROPIETARIO_ID)
         nombre_prop = user_prop.user.first_name
@@ -93,28 +117,37 @@ def comando_admin(bot, message):
 
     mencion_propietario = f'<a href="tg://user?id={PROPIETARIO_ID}">{nombre_prop}</a>'
 
-    # 2. Mención dinámica de los Administradores
-    menciones_admins = []
-    for admin_id in ADMINS_IDS:
-        try:
-            user_admin = bot.get_chat_member(chat_id, admin_id)
-            nombre_admin = user_admin.user.first_name
-            menciones_admins.append(f'▫️ <a href="tg://user?id={admin_id}">{nombre_admin}</a>')
-        except Exception:
-            menciones_admins.append(f'▫️ <a href="tg://user?id={admin_id}">Admin [{admin_id}]</a>')
+    secciones = [
+        ("⭐", "Cofundador/a", COFUNDADORES_IDS),
+        ("🤵", "Antiguos, los iluminatis", ILUMINATIS_IDS),
+        ("🐶", "Mascota del grupo", MASCOTAS_IDS),
+        ("🐂", "El domado", DOMADOS_IDS),
+        ("🕵️", "Estafador", ESTAFADORES_IDS),
+        ("🆕", "Nueva Escuela", NUEVA_ESCUELA_IDS),
+    ]
 
-    lista_admins_texto = "\n".join(menciones_admins) if menciones_admins else "<i>No hay administradores configurados.</i>"
+    bloques_roles = []
+    for emoji_rol, titulo_rol, ids_rol in secciones:
+        lista_txt = _formatear_lista_menciones(bot, chat_id, ids_rol)
+        bloques_roles.append(f"{emoji_rol} <b>{titulo_rol}:</b>\n{lista_txt}")
 
-    # 3. Construcción del mensaje final
+    cuerpo_roles = "\n\n".join(bloques_roles)
+
     texto = (
-        f"{e('ESCUDO', '❇️')} <b>EQUIPO DE ADMINISTRACIÓN</b>\n\n"
-        f"{e('PROGRAMADOR', '❇️')} <b>Propietario:</b>\n"
+        f"{e('ESCUDO', '🛡️')} <b>EQUIPO DE ADMINISTRACIÓN</b>\n\n"
+        f"{e('PROGRAMADOR', '💻')} <b>Propietario:</b>\n"
         f"👑 {mencion_propietario}\n\n"
-        f"{e('REVISION', '❇️')} <b>Administradores:</b>\n"
-        f"{lista_admins_texto}\n\n"
-        f"───────────────\n"
-        f"<i>Si necesitas asistencia, {e('pago_movil', '❇️')} contacta a cualquiera de nuestros administradores activos.</i>"
+        f"{cuerpo_roles}\n\n"
+        f"<i>Si necesitas asistencia, {e('pago_movil', '📱')} contacta a cualquiera de nuestros administradores activos.</i>"
     )
 
     bot.send_message(chat_id, texto, parse_mode="HTML")
-    
+
+ADMINS_IDS = [
+    PROPIETARIO_ID,
+    NUEVA_ESCUELA_IDS,
+    COFUNDADORES_IDS, 
+    ILUMINATIS_IDS, 
+    DOMADOS_IDS,
+    ESTAFADORES_IDS
+]
